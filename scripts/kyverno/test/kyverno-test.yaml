@@ -12,6 +12,7 @@ policies:
   - ../../../cmd/testdata/golden/legacy_and_bench/kyverno/block_hostpath.yaml
   - ../../../cmd/testdata/golden/legacy_and_bench/kyverno/require_nonroot.yaml
   - ../../../cmd/testdata/golden/prowler_kubernetes/kyverno/restrict_capabilities.yaml
+  - ../../../templates/kyverno/block_hostport.yaml
 resources:
   - ../pods.yaml
 results:
@@ -150,4 +151,24 @@ results:
   - policy: nis2-restrict-capabilities
     isValidatingPolicy: true
     resources: [caps-good-netbind]
+    result: pass
+  - policy: nis2-block-hostport
+    isValidatingPolicy: true
+    resources: [hostport-bad]
+    result: fail
+  - policy: nis2-block-hostport
+    isValidatingPolicy: true
+    resources: [hostport-bad-init]
+    result: fail
+  - policy: nis2-block-hostport
+    isValidatingPolicy: true
+    resources: [hostport-bad-ephemeral]
+    result: fail
+  - policy: nis2-block-hostport
+    isValidatingPolicy: true
+    resources: [hostport-good-port0]
+    result: pass
+  - policy: nis2-block-hostport
+    isValidatingPolicy: true
+    resources: [hostport-good-noports]
     result: pass

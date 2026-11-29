@@ -2,7 +2,7 @@
   "tool": "k8s-remediate-nis2",
   "version": "dev",
   "mapping_version": 1,
-  "mapping_sha256": "dea90860fe786e8b4a8ffd8b33c6f04b1337f5ce44df5aa13d6de87c8dd8f6b6",
+  "mapping_sha256": "49a4a7475c022b70c9c6acd9df3a2e96776834ed026ba6e142d383cd5e65593a",
   "files": [
     {
       "path": "terraform/config_recorder__000000000000_us-east-1.tf",

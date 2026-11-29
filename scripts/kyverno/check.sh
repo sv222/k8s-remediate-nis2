@@ -13,11 +13,12 @@ check() {
   fi
   echo "ok $1 (pass $2, fail $3, skip $4)"
 }
-check block_privileged.yaml 26 3 5
-check block_hostnet.yaml 28 1 5
-check require_nonroot.yaml 8 21 5
-check block_hostpid.yaml 28 1 5
-check block_hostipc.yaml 28 1 5
-check block_privilege_escalation.yaml 26 3 5
-check block_hostpath.yaml 28 1 5
-check restrict_capabilities.yaml 2 27 5
+check block_privileged.yaml 31 3 5
+check block_hostnet.yaml 33 1 5
+check require_nonroot.yaml 13 21 5
+check block_hostpid.yaml 33 1 5
+check block_hostipc.yaml 33 1 5
+check block_privilege_escalation.yaml 31 3 5
+check block_hostpath.yaml 33 1 5
+check restrict_capabilities.yaml 7 27 5
+check block_hostport.yaml 31 3 5

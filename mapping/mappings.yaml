@@ -553,7 +553,9 @@ entries:
     check_id: core_minimize_admission_hostport_containers
     title: Containers may declare host ports
     articles: ["NIS2 Art.21(2)(i)", "NIS2 Art.21(2)(g)", "DORA Art.9", "DORA RTS 2024/1774 Art.13", "NIS2 CIR 2024/2690 Annex 6.8", "ISO27001:2022 A.8.22"]
-    guidance: 'No code is generated because host ports are declared per workload. Find the pods that set hostPort on their container ports with kubectl get pods -A -o json and a filter on the hostPort field. Publish services through a Service object or an ingress instead of ports on the host. A hostPort also pins the pod to a node with a free port, so it can break scheduling.'
+    shared_templates: ["kyverno/block_hostport.yaml"]
+    caution: "Workloads that really need a host port, such as node local daemons, stop being admitted. Move them behind a Service or an ingress before you switch to Deny."
+    follow_up: "The policy starts in Audit mode and blocks nothing. It is not applied to any cluster and existing pods are not changed. Review the policy reports, then set validationActions to Deny to block host ports."
   - scanner: prowler
     provider: kubernetes
     check_id: core_minimize_containers_added_capabilities
