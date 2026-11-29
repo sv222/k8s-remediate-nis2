@@ -330,6 +330,9 @@ func TestAllKubernetesPoliciesCoverEphemeralContainers(t *testing.T) {
 	if !strings.Contains(tree(t, out)["kyverno/require_seccomp.yaml"], "pods/ephemeralcontainers") {
 		t.Error("require_seccomp.yaml does not match the ephemeralcontainers subresource")
 	}
+	if !strings.Contains(tree(t, out)["kyverno/require_readonly_rootfs.yaml"], "pods/ephemeralcontainers") {
+		t.Error("require_readonly_rootfs.yaml does not match the ephemeralcontainers subresource")
+	}
 }
 
 func TestManagedKubeBenchRows(t *testing.T) {

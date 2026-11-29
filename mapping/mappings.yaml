@@ -541,7 +541,9 @@ entries:
     check_id: core_readonly_root_filesystem_enabled
     title: Containers can write to their root filesystem
     articles: ["NIS2 Art.21(2)(i)", "NIS2 Art.21(2)(g)", "DORA Art.9", "ISO27001:2022 A.8.9"]
-    guidance: 'Set securityContext.readOnlyRootFilesystem: true on every container and mount emptyDir volumes on the paths the container writes to, such as tmp, logs or cache. Roll the pods after the change: kubectl rollout restart deployment NAME. Containers that break need their writable paths as volumes; do not turn the setting back off.'
+    shared_templates: ["kyverno/require_readonly_rootfs.yaml"]
+    caution: "Read-only root filesystems break apps that write to /tmp, logs or caches: mount an emptyDir on the paths they write before you switch to Deny."
+    follow_up: "The policy starts in Audit mode and blocks nothing. It is not applied to any cluster and existing pods are not changed. Review the policy reports, then set validationActions to Deny to require read-only root filesystems."
   - scanner: prowler
     provider: kubernetes
     check_id: core_seccomp_profile_docker_default

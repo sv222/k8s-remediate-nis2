@@ -14,6 +14,7 @@ policies:
   - ../../../cmd/testdata/golden/prowler_kubernetes/kyverno/restrict_capabilities.yaml
   - ../../../templates/kyverno/block_hostport.yaml
   - ../../../cmd/testdata/golden/prowler_kubernetes/kyverno/require_seccomp.yaml
+  - ../../../cmd/testdata/golden/prowler_kubernetes/kyverno/require_readonly_rootfs.yaml
 resources:
   - ../pods.yaml
 results:
@@ -200,4 +201,24 @@ results:
   - policy: nis2-require-seccomp
     isValidatingPolicy: true
     resources: [seccomp-good-localhost]
+    result: pass
+  - policy: nis2-require-readonly-rootfs
+    isValidatingPolicy: true
+    resources: [rofs-bad-unset]
+    result: fail
+  - policy: nis2-require-readonly-rootfs
+    isValidatingPolicy: true
+    resources: [rofs-bad-init]
+    result: fail
+  - policy: nis2-require-readonly-rootfs
+    isValidatingPolicy: true
+    resources: [rofs-bad-ephemeral]
+    result: fail
+  - policy: nis2-require-readonly-rootfs
+    isValidatingPolicy: true
+    resources: [rofs-good-explicit]
+    result: pass
+  - policy: nis2-require-readonly-rootfs
+    isValidatingPolicy: true
+    resources: [rofs-good-two]
     result: pass

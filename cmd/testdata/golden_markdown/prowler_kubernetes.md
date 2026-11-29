@@ -35,7 +35,7 @@
 
 ## `prowler/core_readonly_root_filesystem_enabled` — Containers can write to their root filesystem
 
-- `nis2demo/Pod/bad-privileged` — `guidance only`
+- `kyverno/require_readonly_rootfs.yaml` — `nis2demo/Pod/bad-privileged` — `follow-up required`
 
 ## `prowler/core_seccomp_profile_docker_default` — Containers do not use a seccomp profile
 
