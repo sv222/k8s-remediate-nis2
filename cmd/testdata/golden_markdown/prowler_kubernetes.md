@@ -39,7 +39,7 @@
 
 ## `prowler/core_seccomp_profile_docker_default` — Containers do not use a seccomp profile
 
-- `nis2demo/Pod/bad-privileged` — `guidance only`
+- `kyverno/require_seccomp.yaml` — `nis2demo/Pod/bad-privileged` — `follow-up required`
 
 ## `prowler/core_minimize_containers_added_capabilities` — Containers add Linux capabilities
 

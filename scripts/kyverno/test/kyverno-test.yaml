@@ -13,6 +13,7 @@ policies:
   - ../../../cmd/testdata/golden/legacy_and_bench/kyverno/require_nonroot.yaml
   - ../../../cmd/testdata/golden/prowler_kubernetes/kyverno/restrict_capabilities.yaml
   - ../../../templates/kyverno/block_hostport.yaml
+  - ../../../cmd/testdata/golden/prowler_kubernetes/kyverno/require_seccomp.yaml
 resources:
   - ../pods.yaml
 results:
@@ -171,4 +172,32 @@ results:
   - policy: nis2-block-hostport
     isValidatingPolicy: true
     resources: [hostport-good-noports]
+    result: pass
+  - policy: nis2-require-seccomp
+    isValidatingPolicy: true
+    resources: [seccomp-bad-unset]
+    result: fail
+  - policy: nis2-require-seccomp
+    isValidatingPolicy: true
+    resources: [seccomp-bad-unconfined]
+    result: fail
+  - policy: nis2-require-seccomp
+    isValidatingPolicy: true
+    resources: [seccomp-bad-container-unconfined]
+    result: fail
+  - policy: nis2-require-seccomp
+    isValidatingPolicy: true
+    resources: [seccomp-bad-init-unconfined]
+    result: fail
+  - policy: nis2-require-seccomp
+    isValidatingPolicy: true
+    resources: [seccomp-good-pod-level]
+    result: pass
+  - policy: nis2-require-seccomp
+    isValidatingPolicy: true
+    resources: [seccomp-good-container-override]
+    result: pass
+  - policy: nis2-require-seccomp
+    isValidatingPolicy: true
+    resources: [seccomp-good-localhost]
     result: pass

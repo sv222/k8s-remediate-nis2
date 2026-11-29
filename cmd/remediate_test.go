@@ -375,7 +375,7 @@ func TestProwlerKubernetesFixes(t *testing.T) {
 		}
 	}
 	sort.Strings(policies)
-	want := "kyverno/block_hostipc.yaml,kyverno/block_hostnet.yaml,kyverno/block_hostpath.yaml,kyverno/block_hostpid.yaml,kyverno/block_privilege_escalation.yaml,kyverno/block_privileged.yaml,kyverno/require_nonroot.yaml,kyverno/restrict_capabilities.yaml"
+	want := "kyverno/block_hostipc.yaml,kyverno/block_hostnet.yaml,kyverno/block_hostpath.yaml,kyverno/block_hostpid.yaml,kyverno/block_privilege_escalation.yaml,kyverno/block_privileged.yaml,kyverno/require_nonroot.yaml,kyverno/require_seccomp.yaml,kyverno/restrict_capabilities.yaml"
 	if strings.Join(policies, ",") != want {
 		t.Errorf("policies = %v", policies)
 	}
@@ -399,8 +399,8 @@ func TestProwlerKubernetesFixes(t *testing.T) {
 			noMapping++
 		}
 	}
-	if guidance != 14 {
-		t.Errorf("mapping.md lists %d guidance rows, want 14", guidance)
+	if guidance != 13 {
+		t.Errorf("mapping.md lists %d guidance rows, want 13", guidance)
 	}
 	if noMapping < 2 {
 		t.Errorf("mapping.md lists only %d no mapping rows", noMapping)

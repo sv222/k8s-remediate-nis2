@@ -547,7 +547,9 @@ entries:
     check_id: core_seccomp_profile_docker_default
     title: Containers do not use a seccomp profile
     articles: ["NIS2 Art.21(2)(i)", "NIS2 Art.21(2)(g)", "DORA Art.9", "ISO27001:2022 A.8.9"]
-    guidance: 'Set securityContext.seccompProfile.type: RuntimeDefault on every container, or the localhost profile your nodes ship. Pods that crash under the profile need documented exceptions in their own spec, not seccomp off. Roll the pods after the change and watch the container logs.'
+    shared_templates: ["kyverno/require_seccomp.yaml"]
+    caution: "RuntimeDefault can block rare syscalls. Test the workloads after the change and keep documented exceptions in their own spec."
+    follow_up: "The policy starts in Audit mode and blocks nothing. It is not applied to any cluster and existing pods are not changed. Review the policy reports, then set validationActions to Deny to require seccomp."
   - scanner: prowler
     provider: kubernetes
     check_id: core_minimize_admission_hostport_containers
