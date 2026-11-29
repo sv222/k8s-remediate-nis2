@@ -135,8 +135,8 @@ terraform plan                              # 5. plan, then apply what you under
 Step 3 is yours: read `remediation/mapping.md` and every generated file.
 
 Flags: `--prowler FILE`, `--input-format auto|ocsf|json|asff` (default `auto`), `--kube-bench FILE`,
-`--out DIR` (default `./remediation`), `--format text|sarif|markdown` (default `text`), `--export-evidence`,
-`--force`. Use at least one scanner flag. The output directory
+`--out DIR` (default `./remediation`), `--format text|sarif|markdown` (default `text`), `--kyverno-mode audit|deny`
+(default `audit`), `--export-evidence`, `--force`. Use at least one scanner flag. The output directory
 must be empty. `--force` allows a non-empty directory and removes only the files listed
 in its `manifest.json` from the previous run, so old `.tf` files cannot be applied by
 accident. Exit code `0` means success, also when some findings have no mapping. Exit
@@ -177,7 +177,11 @@ report still works. A report with only unsupported providers is an error.
 ### Safety rules
 
 - Kyverno policies start in `Audit` mode. Read the policy reports first, then change
-  `validationActions` to `Deny`. They skip `kube-system`, `kube-public`,
+  `validationActions` to `Deny`, or run the tool again with `--kyverno-mode deny`, which
+  writes `Deny` into every generated policy: new pods that break them are refused.
+  The four Restricted policies (capabilities, hostPort, seccomp, read-only root
+  filesystem) break real workloads more often than the Baseline ones, so read the
+  Audit reports before you enforce them. They skip `kube-system`, `kube-public`,
   `kube-node-lease` and `kyverno`.
 - Review all Terraform before `terraform apply`. Risky files start with a `WARNING`.
   `s3_secure_transport` replaces the whole bucket policy and denies plain HTTP: put the
@@ -223,7 +227,10 @@ report still works. A report with only unsupported providers is an error.
 - kube-bench JSON. IDs are mapped for the CIS, EKS, AKS, GKE, ACK, k3s, RKE, RKE2,
   OpenShift, MicroK8s and TKGI benchmarks listed in `mapping/mappings.yaml`. The kubelet,
   RBAC and Pod Security Standard entries are mapped for the managed benchmarks (`eks-*`,
-  `aks-*`, `gke-*`) only.
+  `aks-*`, `gke-*`) only. The Restricted pod control entries (NET_RAW, added and assigned
+  capabilities, host ports, seccomp) are mapped for every benchmark that lists the control
+  in the kube-bench 0.16.0 config. No kube-bench 0.16.0 benchmark has a read-only root
+  filesystem control.
 - In `cis-1.12`, kube-bench reports the pod security controls as manual `WARN`, never
   `FAIL`. The tool treats a manual `WARN` of a mapped control as a gap. It also reads the
   `(Manual)` ending of the control text, because `type` can be empty.
@@ -280,7 +287,10 @@ summaries, not legal text. DORA references are in `mapping.md`.
 | prowler (kubernetes) | `kubelet_disable_anonymous_auth`, `kubelet_authorization_mode`, `kubelet_client_ca_file_set`, `kubelet_disable_read_only_port` | Same steps as the kube-bench kubelet entries below | (i), (g) | A.8.5, A.5.15, A.8.9 | guidance |
 | prowler (kubernetes) | `rbac_cluster_admin_usage`, `rbac_minimize_wildcard_use_roles` | Same steps as the kube-bench RBAC entries below | (i) | A.8.2, A.5.15, A.5.18 | guidance |
 | prowler (kubernetes) | API server, etcd, controller manager and scheduler settings (24 checks, for example `apiserver_anonymous_requests`, `apiserver_encryption_provider_config_set`, `etcd_client_cert_auth`) | Steps to set the flag on the static pod manifest, the kubeadm configuration or the provider setting | (b), (h), (i), (g) | A.8.5, A.8.9, A.8.15, A.8.24 | guidance |
-| prowler (kubernetes) | `core_readonly_root_filesystem_enabled`, `core_seccomp_profile_docker_default`, `core_minimize_containers_added_capabilities`, `core_minimize_admission_hostport_containers` | kubectl steps to set the pod security context fields | (i), (g) | A.8.9, A.8.22 | guidance |
+| prowler (kubernetes) | `core_minimize_containers_added_capabilities` | Kyverno `nis2-restrict-capabilities`: every container, init container and ephemeral container drops `ALL` and may add back only `NET_BIND_SERVICE`. Covers `NET_RAW` | (i), (g) | A.8.9 | template |
+| prowler (kubernetes) | `core_minimize_admission_hostport_containers` | Kyverno `nis2-block-hostport` | (i), (g) | A.8.22 | template |
+| prowler (kubernetes) | `core_seccomp_profile_docker_default` | Kyverno `nis2-require-seccomp`: pod level or every container sets `RuntimeDefault` or `Localhost` | (i), (g) | A.8.9 | template |
+| prowler (kubernetes) | `core_readonly_root_filesystem_enabled` | Kyverno `nis2-require-readonly-rootfs` | (i), (g) | A.8.9 | template |
 | prowler (kubernetes) | `rbac_minimize_secret_access`, `rbac_minimize_pod_creation_access`, `rbac_minimize_service_account_token_creation` | Steps to narrow the roles and bindings | (i) | A.8.2, A.5.15 | guidance |
 | kube-bench | privileged containers (5.2.2; 5.2.1 and 4.2.1 in other benchmarks) | Kyverno `nis2-block-privileged` | (i), (g) | A.8.9 | template |
 | kube-bench | host network (5.2.5; 5.2.4 and 4.2.4) | Kyverno `nis2-block-hostnetwork` | (i), (g) | A.8.22 | template |
@@ -291,6 +301,9 @@ summaries, not legal text. DORA references are in `mapping.md`.
 | kube-bench | `allowPrivilegeEscalation` (5.2.6; 5.2.5 and 4.2.5) | Kyverno `nis2-block-privilege-escalation`. It rejects `true`, not an unset field | (i), (g) | A.8.9 | template |
 | kube-bench (EKS, AKS, GKE) | kubelet anonymous auth, authorization mode, client CA, read-only port (3.2.1 to 3.2.4) | Steps per provider: node template, nodeadm or node image upgrade | (i), (g) | A.8.5, A.5.15, A.8.9 | guidance |
 | kube-bench (EKS, AKS, GKE) | cluster-admin, wildcards, default service accounts, service account tokens (4.1.1, 4.1.3, 4.1.5, 4.1.6; 4.1.4 and 4.1.5 in GKE 1.6+) | `kubectl` and `jq` commands to find and narrow them | (i) | A.8.2, A.5.15, A.5.18 | guidance |
+| kube-bench | added and assigned capabilities and NET_RAW (5.2.7 to 5.2.10 in cis-1.7 to 1.10 and 1.23, 1.24; 5.2.8 and 5.2.9 in cis-1.11 and cis-1.12; 4.2.7 to 4.2.9 in aks-1.0, eks-1.0.1, eks-1.1.0, eks-1.2.0, gke-1.2.0; 5.2.7 to 5.2.9 in gke-1.0, ack-1.0, rh and tkgi) | Kyverno `nis2-restrict-capabilities` | (i), (g) | A.8.9 | template |
+| kube-bench | host ports (5.2.12 in cis-1.12, 5.2.13 in the other cis, k3s, rke and rke2 benchmarks) | Kyverno `nis2-block-hostport` | (i), (g) | A.8.22 | template |
+| kube-bench | seccomp profile (5.6.2 in cis-1.11, cis-1.12 and ack-1.0; 5.7.2 in the other cis, k3s, rke, rke2, rh and tkgi benchmarks; 4.6.2 in the GKE benchmarks) | Kyverno `nis2-require-seccomp` | (i), (g) | A.8.9 | template |
 | kube-bench (GKE 1.6+) | Pod Security Standard Baseline (4.2.1) | Steps to label namespaces with `pod-security.kubernetes.io/enforce=baseline` after a dry run | (i), (g) | A.8.9 | guidance |
 
 The `regional` option applies to `ec2_ebs_default_encryption`. This setting exists per
@@ -371,15 +384,15 @@ RDS instance has no real database engine.
 - **Prowler Kubernetes end to end:** `make e2e-kubernetes` (`scripts/e2e-kubernetes.sh`) runs
   on a machine with docker and kind. It creates a kind cluster, installs Kyverno, deploys pods
   that break the pod security rules, scans with Prowler, runs the tool, applies the generated
-  policies in Audit mode, waits until the Kyverno policy reports list every bad pod, switches
-  the policies to Deny and checks that a new privileged pod is refused and a pod that follows
-  the rules is admitted. It is not part of CI: the Prowler install and the scan are too slow
-  for a hosted runner.
+  policies in Audit mode, waits until the Kyverno policy reports list every bad pod, runs the
+  tool again with `--kyverno-mode deny`, applies those policies and checks that a new bad pod
+  for every policy is refused and a pod that follows all eleven rules is admitted. It is not
+  part of CI: the Prowler install and the scan are too slow for a hosted runner.
 - **SARIF:** the output of the demo reports validates against the SARIF 2.1.0 JSON schema. An
   upload to GitHub code scanning was not tested.
-- **Kyverno:** `make policy-test` runs the seven policies through the Kyverno 1.19.1 CLI
+- **Kyverno:** `make policy-test` runs the eleven policies through the Kyverno 1.19.1 CLI
   against good and bad pods. A real Kyverno 1.19.1 admission tested the first three policies,
-  not the host PID, host IPC, hostPath and privilege escalation policies.
+  not the host PID, host IPC, hostPath, privilege escalation and Restricted policies.
 - **Unit and property tests:** `make test` compares output with golden files in
   `cmd/testdata/golden`. Property tests check that no generated `.tf` contains an
   internet-wide CIDR for random resource IDs, that file names stay inside the output
@@ -411,7 +424,7 @@ Not verified:
 
 ## Limitations and roadmap
 
-- The mapping set covers 51 Prowler AWS checks, 44 Prowler Kubernetes checks and 16
+- The mapping set covers 51 Prowler AWS checks, 44 Prowler Kubernetes checks and 21
   kube-bench controls. Many other failed checks still show `no mapping`.
 - The tool does not scan and does not remove existing rules.
 - Terraform files are snippets per resource. You merge them into your own code and state.

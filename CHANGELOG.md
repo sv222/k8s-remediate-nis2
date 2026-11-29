@@ -7,6 +7,26 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Four Kyverno policies for the Pod Security Standard Restricted pod controls that the
+  tool covered as guidance only: `nis2-restrict-capabilities` (drop `ALL`, add back only
+  `NET_BIND_SERVICE`, which covers `NET_RAW`), `nis2-block-hostport`,
+  `nis2-require-seccomp` (`RuntimeDefault` or `Localhost`, container values override the
+  pod value) and `nis2-require-readonly-rootfs`. They match pods and
+  `pods/ephemeralcontainers`, skip the system namespaces and start in Audit mode. The
+  Prowler Kubernetes checks and the kube-bench controls for these controls now generate
+  the policies; the guidance text stays in the generated file as a comment. No kube-bench
+  0.16.0 benchmark has a read-only root filesystem control, so that policy maps from
+  Prowler only.
+- `--kyverno-mode audit|deny` (default `audit`). `deny` writes
+  `validationActions: [Deny]` into every generated Kyverno policy, says so in the header
+  comment, notes the mode in the markdown summary, the SARIF output and the evidence
+  report, and prints one warning on stderr. Output in the default mode is unchanged.
+- `scripts/e2e-kubernetes.sh` deploys a bad pod for every new policy and a good pod that
+  passes all eleven policies, generates the deny step with `--kyverno-mode deny` instead
+  of a hand edit, and checks that a new bad pod per policy is refused.
+
 ## [0.7.0] - 2026-11-21
 
 ### Added
