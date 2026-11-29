@@ -4,8 +4,10 @@
 # It creates a kind cluster, installs Kyverno, deploys pods that break the pod
 # security rules, scans the cluster with Prowler, runs the tool on the OCSF
 # report, applies the generated policies in Audit mode, checks that the Kyverno
-# policy reports list the bad pods, switches the policies to Deny and checks
-# that a new bad pod is refused. The cluster is deleted at the end.
+# policy reports list the bad pods, runs the tool again with --kyverno-mode deny,
+# applies those policies and checks that a new bad pod for every policy is
+# refused and a pod that follows all the rules is admitted. The cluster is
+# deleted at the end.
 #
 # Needs docker, kind, kubectl and python3. Prowler runs in a venv under the
 # work directory, never global. Set E2E_KEEP=1 to keep the work directory.
@@ -149,6 +151,55 @@ spec:
       hostPath:
         path: /var/log
         type: Directory
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-caps
+  namespace: nis2demo
+spec:
+  containers:
+    - name: c
+      image: nginx:alpine
+      securityContext:
+        capabilities:
+          add: [NET_RAW]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-hostport
+  namespace: nis2demo
+spec:
+  containers:
+    - name: c
+      image: nginx:alpine
+      ports:
+        - containerPort: 8080
+          hostPort: 8080
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-seccomp
+  namespace: nis2demo
+spec:
+  containers:
+    - name: c
+      image: nginx:alpine
+      securityContext:
+        seccompProfile:
+          type: Unconfined
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-rofs
+  namespace: nis2demo
+spec:
+  containers:
+    - name: c
+      image: nginx:alpine
 EOF
 kubectl apply -f "$WORK/badpods.yaml"
 kubectl -n nis2demo wait --for=condition=Ready pods --all --timeout=240s
@@ -165,7 +216,10 @@ set -e
 grep -E "Failed|Passed" "$WORK/scan.log" | sed 's/\x1b\[[0-9;]*m//g' | head -1
 
 log "remediate the OCSF report"
-"$WORK/bin/k8s-remediate-nis2" remediate --prowler "$WORK/scan/scan.ocsf.json" --out "$WORK/rem"
+cat > "$WORK/bench.json" <<'EOF'
+{"Controls":[{"id":"5","version":"cis-1.12","text":"Kubernetes Policies","node_type":"policies","total_pass":0,"total_fail":0,"total_warn":1,"total_info":0,"tests":[{"section":"5.2","type":"","pass":0,"fail":0,"warn":1,"info":0,"desc":"Pod Security Standards","results":[{"test_number":"5.2.12","test_desc":"Minimize the admission of containers which use HostPorts (Manual)","audit":"","type":"manual","remediation":"","status":"WARN","scored":false,"IsMultiple":false,"expected_result":"","actual_value":""}]}]}]}
+EOF
+"$WORK/bin/k8s-remediate-nis2" remediate --prowler "$WORK/scan/scan.ocsf.json" --kube-bench "$WORK/bench.json" --out "$WORK/rem"
 ls "$WORK/rem/kyverno" | sed 's/^/  /'
 
 log "apply the generated policies in Audit mode"
@@ -175,7 +229,7 @@ log "check that the policy reports list the bad pods"
 python3 - "$WORK" <<'PY'
 import json, subprocess, sys, time
 
-bad = ["bad-privileged", "bad-hostpid", "bad-hostipc", "bad-hostnet", "bad-root", "bad-privesc", "bad-hostpath"]
+bad = ["bad-privileged", "bad-hostpid", "bad-hostipc", "bad-hostnet", "bad-root", "bad-privesc", "bad-hostpath", "bad-caps", "bad-hostport", "bad-seccomp", "bad-rofs"]
 found = set()
 deadline = time.time() + 300
 while time.time() < deadline and len(found) < len(bad):
@@ -200,14 +254,13 @@ if missing:
 print("policy reports list all %d bad pods" % len(bad))
 PY
 
-log "switch the policies to Deny and check a new bad pod is refused"
-mkdir -p "$WORK/enforce"
-for f in "$WORK"/rem/kyverno/*.yaml; do
-  sed 's/validationActions: \[Audit\]/validationActions: [Deny]/' "$f" > "$WORK/enforce/$(basename "$f")"
-done
-kubectl apply -f "$WORK/enforce/"
+log "generate the policies with --kyverno-mode deny, apply them and check new bad pods are refused"
+"$WORK/bin/k8s-remediate-nis2" remediate --prowler "$WORK/scan/scan.ocsf.json" --kube-bench "$WORK/bench.json" --out "$WORK/rem-deny" --kyverno-mode deny 2>"$WORK/deny.log"
+grep -q "policies are generated in Deny mode: new pods that break them are refused" "$WORK/deny.log" \
+  || die "the deny run did not print the Deny mode warning"
+kubectl apply -f "$WORK/rem-deny/kyverno/"
 
-cat > "$WORK/bad-extra.yaml" <<'EOF'
+cat > "$WORK/bad-extra-privileged.yaml" <<'EOF'
 apiVersion: v1
 kind: Pod
 metadata:
@@ -219,6 +272,81 @@ spec:
       image: nginx:alpine
       securityContext:
         privileged: true
+EOF
+cat > "$WORK/bad-extra-caps.yaml" <<'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-caps-extra
+  namespace: nis2demo
+spec:
+  containers:
+    - name: c
+      image: nginx:alpine
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+          add: [NET_RAW]
+EOF
+cat > "$WORK/bad-extra-hostport.yaml" <<'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-hostport-extra
+  namespace: nis2demo
+spec:
+  containers:
+    - name: c
+      image: nginx:alpine
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      ports:
+        - containerPort: 8081
+          hostPort: 8081
+EOF
+cat > "$WORK/bad-extra-seccomp.yaml" <<'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-seccomp-extra
+  namespace: nis2demo
+spec:
+  containers:
+    - name: c
+      image: nginx:alpine
+      securityContext:
+        runAsNonRoot: true
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+        seccompProfile:
+          type: Unconfined
+EOF
+cat > "$WORK/bad-extra-rofs.yaml" <<'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-rofs-extra
+  namespace: nis2demo
+spec:
+  containers:
+    - name: c
+      image: nginx:alpine
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+        capabilities:
+          drop: [ALL]
 EOF
 cat > "$WORK/good-pod.yaml" <<'EOF'
 apiVersion: v1
@@ -241,10 +369,13 @@ spec:
         readOnlyRootFilesystem: true
 EOF
 
-if kubectl apply --dry-run=server -f "$WORK/bad-extra.yaml" >/dev/null 2>&1; then
-  die "a new privileged pod was admitted while the policies are in Deny mode"
-fi
-echo "new privileged pod refused, as expected"
+for f in "$WORK"/bad-extra-*.yaml; do
+  name=$(basename "$f")
+  if kubectl apply --dry-run=server -f "$f" >/dev/null 2>&1; then
+    die "$name was admitted while the policies are in Deny mode"
+  fi
+  echo "$name refused, as expected"
+done
 kubectl apply -f "$WORK/good-pod.yaml" >/dev/null
 echo "good pod admitted, as expected"
 kubectl -n nis2demo delete pod good-pod --ignore-not-found >/dev/null
