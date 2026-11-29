@@ -350,7 +350,7 @@ func TestManagedKubeBenchRows(t *testing.T) {
 		}, []string{"3.2.1", "4.1.2", "5.4.1"}},
 		{"testdata/kube_bench_gke.json", map[string]string{
 			"4.1.1": "guidance only", "4.1.3": "guidance only", "4.1.4": "guidance only", "4.1.5": "guidance only",
-			"4.2.1": "guidance only", "4.1.10": "no mapping", "5.2.1": "no mapping",
+			"4.2.1": "guidance only", "4.6.2": "follow-up required", "4.1.10": "no mapping", "5.2.1": "no mapping",
 		}, []string{"3.1.1", "4.1.6", "5.6.3"}},
 	}
 	for _, c := range cases {

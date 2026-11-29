@@ -2,7 +2,7 @@
   "tool": "k8s-remediate-nis2",
   "version": "dev",
   "mapping_version": 1,
-  "mapping_sha256": "787ceddc3cf1bd35c91f0459b0dcdc58f599dfba9391c43b8da96c66bf38afdd",
+  "mapping_sha256": "c81c0dff1de81dff73059eb51b16aee3598f06e29b6ae6c459d1c22c17bd6b71",
   "files": [
     {
       "path": "kyverno/block_hostnet.yaml",

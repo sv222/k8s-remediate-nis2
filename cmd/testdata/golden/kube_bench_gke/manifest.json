@@ -2,11 +2,15 @@
   "tool": "k8s-remediate-nis2",
   "version": "dev",
   "mapping_version": 1,
-  "mapping_sha256": "787ceddc3cf1bd35c91f0459b0dcdc58f599dfba9391c43b8da96c66bf38afdd",
+  "mapping_sha256": "c81c0dff1de81dff73059eb51b16aee3598f06e29b6ae6c459d1c22c17bd6b71",
   "files": [
     {
+      "path": "kyverno/require_seccomp.yaml",
+      "sha256": "bdc3c6599460047e363e347b12eb9c509cfa3430d33c46be71db9d565ce8e263"
+    },
+    {
       "path": "mapping.md",
-      "sha256": "cfeb749fe5702f6dd833c61f2eeb20039e704207433111f25d68e622fa409ec1"
+      "sha256": "8f56594cbffb1e714abcbf1b5bb792fedd58d8e580957140ff009afd34e2e36e"
     }
   ]
 }

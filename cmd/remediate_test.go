@@ -144,7 +144,7 @@ func TestSARIFGoesToStdoutAndSummaryToStderr(t *testing.T) {
 	if err := root.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(stderr.String(), "failed findings: 28,") {
+	if !strings.HasPrefix(stderr.String(), "failed findings: 32,") {
 		t.Errorf("stderr = %q", stderr.String())
 	}
 	var log struct {
@@ -158,7 +158,7 @@ func TestSARIFGoesToStdoutAndSummaryToStderr(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &log); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout.String())
 	}
-	if log.Version != "2.1.0" || len(log.Runs) != 1 || len(log.Runs[0].Results) != 28 {
+	if log.Version != "2.1.0" || len(log.Runs) != 1 || len(log.Runs[0].Results) != 32 {
 		t.Fatalf("unexpected SARIF: %+v", log)
 	}
 	rules := map[string]bool{}
@@ -183,7 +183,7 @@ func TestMarkdownGoesToStdoutAndSummaryToStderr(t *testing.T) {
 	if err := root.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(stderr.String(), "failed findings: 28,") {
+	if !strings.HasPrefix(stderr.String(), "failed findings: 32,") {
 		t.Errorf("stderr = %q", stderr.String())
 	}
 	s := stdout.String()
@@ -333,7 +333,7 @@ func TestKyvernoPoliciesAreClusterWideAndDeduped(t *testing.T) {
 		}
 	}
 	sort.Strings(policies)
-	want := "kyverno/block_hostnet.yaml,kyverno/block_hostpath.yaml,kyverno/block_hostpid.yaml,kyverno/block_privileged.yaml,kyverno/require_nonroot.yaml"
+	want := "kyverno/block_hostnet.yaml,kyverno/block_hostpath.yaml,kyverno/block_hostpid.yaml,kyverno/block_hostport.yaml,kyverno/block_privileged.yaml,kyverno/require_nonroot.yaml,kyverno/require_seccomp.yaml,kyverno/restrict_capabilities.yaml"
 	if strings.Join(policies, ",") != want {
 		t.Errorf("policies = %v", policies)
 	}
@@ -350,12 +350,12 @@ func TestKyvernoPoliciesAreClusterWideAndDeduped(t *testing.T) {
 	if !hasEtcd {
 		t.Error("failed etcd check is not listed")
 	}
-	for _, id := range []string{"5.2.2", "5.2.3", "5.2.5", "5.2.7", "5.2.11"} {
+	for _, id := range []string{"5.2.2", "5.2.3", "5.2.5", "5.2.7", "5.2.8", "5.2.9", "5.2.11", "5.2.12", "5.6.2"} {
 		if !strings.Contains(mappingMD, "| `"+id+"` |") || !strings.Contains(mappingMD, "manual (WARN)") {
 			t.Errorf("manual WARN control %s is not remediated or not marked", id)
 		}
 	}
-	for _, id := range []string{"5.2.1", "5.2.4", "5.2.6", "5.2.8"} {
+	for _, id := range []string{"5.2.1", "5.2.4", "5.2.6", "5.2.10"} {
 		if strings.Contains(mappingMD, "| `"+id+"` |") {
 			t.Errorf("passed or unmapped manual WARN control %s must not be listed", id)
 		}

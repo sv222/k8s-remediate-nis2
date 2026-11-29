@@ -12,7 +12,7 @@ policies:
   - ../../../cmd/testdata/golden/legacy_and_bench/kyverno/block_hostpath.yaml
   - ../../../cmd/testdata/golden/legacy_and_bench/kyverno/require_nonroot.yaml
   - ../../../cmd/testdata/golden/prowler_kubernetes/kyverno/restrict_capabilities.yaml
-  - ../../../templates/kyverno/block_hostport.yaml
+  - ../../../cmd/testdata/golden/legacy_and_bench/kyverno/block_hostport.yaml
   - ../../../cmd/testdata/golden/prowler_kubernetes/kyverno/require_seccomp.yaml
   - ../../../cmd/testdata/golden/prowler_kubernetes/kyverno/require_readonly_rootfs.yaml
 resources:

@@ -90,7 +90,7 @@ func TestKubeBenchLookupIsVersionAware(t *testing.T) {
 		{"gke-1.9.0", "4.2.1", "Baseline", true},
 		{"gke-1.9.0", "4.2.2", "", false},
 		{"cis-1.12", "4.2.1", "", false},
-		{"cis-1.6", "5.2.9", "", false},
+		{"cis-1.6", "5.2.9", "capabilities", true},
 		{"cis-1.8", "1.1.12", "", false},
 		{"", "5.2.2", "", false},
 		{"cis-9.9", "5.2.2", "", false},
@@ -264,6 +264,11 @@ var roles = map[string]string{
 	"Roles use wildcards":                                 "rbac-wildcard",
 	"Default service accounts are used":                   "rbac-default-sa",
 	"Service account tokens are mounted where not needed": "rbac-sa-token",
+"Containers with the NET_RAW capability may be admitted": "netraw",
+"Containers with added capabilities may be admitted": "added-capabilities",
+"Containers add Linux capabilities": "capabilities",
+"Containers may declare host ports": "hostport",
+"Containers do not use a seccomp profile": "seccomp",
 }
 
 func TestKubeBenchIDsMatchKubeBenchConfig(t *testing.T) {

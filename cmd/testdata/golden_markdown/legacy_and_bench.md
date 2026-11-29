@@ -109,6 +109,22 @@
 
 - `kyverno/require_nonroot.yaml` — `cluster` — `follow-up required`
 
+## `kube-bench/5.2.8` — Containers with the NET_RAW capability may be admitted
+
+- `kyverno/restrict_capabilities.yaml` — `cluster` — `follow-up required`
+
+## `kube-bench/5.2.9` — Containers add Linux capabilities
+
+- `kyverno/restrict_capabilities.yaml` — `cluster` — `follow-up required`
+
 ## `kube-bench/5.2.11` — Containers may mount hostPath volumes
 
 - `kyverno/block_hostpath.yaml` — `cluster` — `follow-up required`
+
+## `kube-bench/5.2.12` — Containers may declare host ports
+
+- `kyverno/block_hostport.yaml` — `cluster` — `follow-up required`
+
+## `kube-bench/5.6.2` — Containers do not use a seccomp profile
+
+- `kyverno/require_seccomp.yaml` — `cluster` — `follow-up required`
