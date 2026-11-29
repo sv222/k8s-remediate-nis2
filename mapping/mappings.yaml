@@ -558,8 +558,10 @@ entries:
     provider: kubernetes
     check_id: core_minimize_containers_added_capabilities
     title: Containers add Linux capabilities
-    articles: ["NIS2 Art.21(2)(i)", "NIS2 Art.21(2)(g)", "DORA Art.9", "ISO27001:2022 A.8.9"]
-    guidance: 'Set securityContext.capabilities.drop: [ALL] on every container and add back only what it really needs, for example NET_BIND_SERVICE for low ports. Find the pods that add capabilities with kubectl get pods -A -o json. Roll the workloads after the change and watch for permission errors.'
+    articles: ["NIS2 Art.21(2)(i)", "NIS2 Art.21(2)(g)", "DORA Art.9", "DORA RTS 2024/1774 Art.11", "NIS2 CIR 2024/2690 Annex 6.3", "ISO27001:2022 A.8.9"]
+    shared_templates: ["kyverno/restrict_capabilities.yaml"]
+    caution: "Apps that need a capability other than NET_BIND_SERVICE are refused. Move such apps to a namespace the policy skips or extend the generated policy on purpose."
+    follow_up: "The policy starts in Audit mode and blocks nothing. It is not applied to any cluster and existing pods are not changed. Review the policy reports, then set validationActions to Deny to restrict added capabilities."
   - scanner: prowler
     provider: kubernetes
     check_id: rbac_minimize_secret_access

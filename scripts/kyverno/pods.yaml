@@ -221,3 +221,55 @@ spec:
     - {name: c, image: busybox:1.36}
   volumes:
     - {name: scratch, hostPath: {path: /var/lib}}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: caps-bad-add, namespace: default}
+spec:
+  securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - {name: c, image: busybox:1.36, securityContext: {readOnlyRootFilesystem: true, capabilities: {drop: [ALL], add: [NET_RAW]}}}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: caps-bad-init, namespace: default}
+spec:
+  securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+  initContainers:
+    - {name: i, image: busybox:1.36, securityContext: {readOnlyRootFilesystem: true, capabilities: {drop: [ALL], add: [SYS_TIME]}}}
+  containers:
+    - {name: c, image: busybox:1.36, securityContext: {readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: caps-bad-ephemeral, namespace: default}
+spec:
+  securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - {name: c, image: busybox:1.36, securityContext: {readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}}
+  ephemeralContainers:
+    - {name: e, image: busybox:1.36, securityContext: {readOnlyRootFilesystem: true, capabilities: {drop: [ALL], add: [NET_RAW]}}}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: caps-bad-no-drop, namespace: default}
+spec:
+  securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - {name: c, image: busybox:1.36, securityContext: {readOnlyRootFilesystem: true}}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: caps-good-drop-all, namespace: default}
+spec:
+  securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - {name: c, image: busybox:1.36, securityContext: {readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: caps-good-netbind, namespace: default}
+spec:
+  securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - {name: c, image: busybox:1.36, securityContext: {readOnlyRootFilesystem: true, capabilities: {drop: [ALL], add: [NET_BIND_SERVICE]}}}

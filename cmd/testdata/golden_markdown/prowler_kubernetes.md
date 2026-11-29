@@ -43,7 +43,7 @@
 
 ## `prowler/core_minimize_containers_added_capabilities` — Containers add Linux capabilities
 
-- `kube-system/Pod/coredns-674b8bbfcf-ks962` — `guidance only`
+- `kyverno/restrict_capabilities.yaml` — `kube-system/Pod/coredns-674b8bbfcf-ks962` — `follow-up required`
 
 ## `prowler/core_cpu_limits_set` — Pod containers have CPU limits set
 

@@ -320,6 +320,13 @@ func TestAllKubernetesPoliciesCoverEphemeralContainers(t *testing.T) {
 	if !strings.Contains(tree(t, out)["kyverno/require_nonroot.yaml"], "pods/ephemeralcontainers") {
 		t.Error("require_nonroot.yaml does not match the ephemeralcontainers subresource")
 	}
+	out = filepath.Join(t.TempDir(), "o")
+	if _, err := execute(t, "remediate", "--prowler", "testdata/prowler_kubernetes.json", "--out", out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(tree(t, out)["kyverno/restrict_capabilities.yaml"], "pods/ephemeralcontainers") {
+		t.Error("restrict_capabilities.yaml does not match the ephemeralcontainers subresource")
+	}
 }
 
 func TestManagedKubeBenchRows(t *testing.T) {

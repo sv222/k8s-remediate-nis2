@@ -2,7 +2,7 @@
   "tool": "k8s-remediate-nis2",
   "version": "dev",
   "mapping_version": 1,
-  "mapping_sha256": "642a21ba982fe6763742b37ffcf1362769536de0612d2b633c8ffd0f90f62645",
+  "mapping_sha256": "dea90860fe786e8b4a8ffd8b33c6f04b1337f5ce44df5aa13d6de87c8dd8f6b6",
   "files": [
     {
       "path": "kyverno/block_hostipc.yaml",
@@ -33,8 +33,12 @@
       "sha256": "756d2ffe2de65f0f747dab946f5ebaa8c8e5caad56da02e2aa607f0b01ab7a88"
     },
     {
+      "path": "kyverno/restrict_capabilities.yaml",
+      "sha256": "86c3a13825def19001e2b5d33e2295c8284811e815edd4ada995047db6ec2f02"
+    },
+    {
       "path": "mapping.md",
-      "sha256": "31719b9c59a3ab4fb105588e01a08f5eefcb4f406982fa9f1445933575dd9138"
+      "sha256": "41a5f7f0607da4e04604b2a1c43449f2a406418beb818a566420e571b5b3aac3"
     }
   ]
 }
