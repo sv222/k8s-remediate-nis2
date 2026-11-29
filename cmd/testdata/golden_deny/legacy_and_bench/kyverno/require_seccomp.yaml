@@ -1,0 +1,44 @@
+# NIS2/DORA remediation: require a seccomp profile (Pod Security Standards Restricted).
+# Needs Kyverno 1.17 or later.
+# The pods/ephemeralcontainers rule also covers kubectl debug.
+# Starts in Deny mode. New pods that break the policy are refused.
+# Guidance: set securityContext.seccompProfile.type: RuntimeDefault on every container, or the localhost profile your nodes ship. Pods that crash under the profile need documented exceptions in their own spec, not seccomp off. Roll the pods after the change and watch the container logs.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: nis2-require-seccomp
+  annotations:
+    policies.kyverno.io/title: Require seccompProfile RuntimeDefault or Localhost
+    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/severity: medium
+spec:
+  validationActions: [Deny]
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["UPDATE"]
+        resources: ["pods/ephemeralcontainers"]
+  matchConditions:
+    - name: skip-system-namespaces
+      expression: "!(object.metadata.namespace in ['kube-system', 'kube-public', 'kube-node-lease', 'kyverno'])"
+  variables:
+    - name: podSeccomp
+      expression: "object.spec.?securityContext.?seccompProfile.?type.orValue('')"
+    - name: initContainers
+      expression: "object.spec.?initContainers.orValue([])"
+    - name: ephemeralContainers
+      expression: "object.spec.?ephemeralContainers.orValue([])"
+  validations:
+    - expression: >-
+        object.spec.containers.all(c, c.?securityContext.?seccompProfile.?type.orValue(variables.podSeccomp) in ['RuntimeDefault', 'Localhost']) &&
+        variables.initContainers.all(c, c.?securityContext.?seccompProfile.?type.orValue(variables.podSeccomp) in ['RuntimeDefault', 'Localhost']) &&
+        variables.ephemeralContainers.all(c, c.?securityContext.?seccompProfile.?type.orValue(variables.podSeccomp) in ['RuntimeDefault', 'Localhost'])
+      message: "Pods must set seccompProfile.type to RuntimeDefault or Localhost at pod level or on every container"

@@ -27,6 +27,7 @@ type options struct {
 	kubeBench   string
 	outDir      string
 	format      string
+	kyvernoMode string
 	evidence    bool
 	force       bool
 }
@@ -48,6 +49,7 @@ func newRemediateCmd() *cobra.Command {
 	c.Flags().StringVar(&o.format, "format", "text", "stdout format: text (a summary line), sarif (SARIF 2.1.0 for code scanning) or markdown (a change summary); for sarif and markdown the summary line goes to stderr")
 	c.Flags().BoolVar(&o.evidence, "export-evidence", false, "also write evidence.md for auditors")
 	c.Flags().BoolVar(&o.force, "force", false, "allow a non-empty output directory: remove the files listed in its manifest.json, then write")
+	c.Flags().StringVar(&o.kyvernoMode, "kyverno-mode", "audit", "validationActions of the generated Kyverno policies: audit (default) or deny")
 	return c
 }
 
@@ -145,6 +147,14 @@ func run(w, errw io.Writer, o options) error {
 	if o.format != "text" && o.format != "sarif" && o.format != "markdown" {
 		return fmt.Errorf("unknown --format %q: use text, sarif or markdown", o.format)
 	}
+	if o.kyvernoMode != "audit" && o.kyvernoMode != "deny" {
+		return fmt.Errorf("unknown --kyverno-mode %q: use audit or deny", o.kyvernoMode)
+	}
+	if o.kyvernoMode == "deny" {
+		if _, err := fmt.Fprintln(errw, "policies are generated in Deny mode: new pods that break them are refused"); err != nil {
+			return err
+		}
+	}
 	all, inputs, unsupported, err := loadFindings(o)
 	if err != nil {
 		return err
@@ -161,7 +171,7 @@ func run(w, errw io.Writer, o options) error {
 		return fmt.Errorf("the input has findings of %d AWS accounts (%s): the generated files do not say which account they belong to, so run the tool once per account with one report each",
 			len(accounts), strings.Join(accounts, ", "))
 	}
-	rep := out.Report{Inputs: inputs, Accounts: accounts}
+	rep := out.Report{Inputs: inputs, Accounts: accounts, KyvernoMode: o.kyvernoMode}
 	rep.Stats.Records = records
 	rep.Stats.Duplicates = dups
 
@@ -213,6 +223,10 @@ func run(w, errw io.Writer, o options) error {
 		}
 	}
 
+	mode := render.ModeAudit
+	if o.kyvernoMode == "deny" {
+		mode = render.ModeDeny
+	}
 	set := render.NewSet()
 	for _, c := range cands {
 		f, e := c.f, c.e
@@ -242,7 +256,7 @@ func run(w, errw io.Writer, o options) error {
 				continue
 			}
 		}
-		rf, err := render.Render(e, f)
+		rf, err := render.RenderMode(e, f, mode)
 		if errors.Is(err, render.ErrInvalidResourceID) {
 			row.Status = out.StatusSkipped
 			row.Note = err.Error()

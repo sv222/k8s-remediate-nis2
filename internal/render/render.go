@@ -32,11 +32,26 @@ var (
 	regionRe     = regexp.MustCompile(`^[a-z]{2}(-[a-z0-9]+)+$`)
 )
 
+type Mode string
+
+const (
+	ModeAudit Mode = "audit"
+	ModeDeny  Mode = "deny"
+)
+
+const (
+	auditActionsLine = "validationActions: [Audit]"
+	denyActionsLine  = "validationActions: [Deny]"
+	auditCommentLine = "Starts in Audit mode. Review the policy reports, then change validationActions to Deny."
+	denyCommentLine  = "Starts in Deny mode. New pods that break the policy are refused."
+)
+
 type RenderedFile struct {
 	RelPath string
 	Content string
 	tpl     string
 	data    any
+	mode    Mode
 }
 
 type resourceData struct {
@@ -108,6 +123,10 @@ func ResourcePath(tpl, resourceID string) string {
 }
 
 func Render(e mapping.Entry, f finding.Finding) ([]RenderedFile, error) {
+	return RenderMode(e, f, ModeAudit)
+}
+
+func RenderMode(e mapping.Entry, f finding.Finding, mode Mode) ([]RenderedFile, error) {
 	var out []RenderedFile
 	if len(e.Templates) > 0 {
 		if err := ValidateResourceID(f.ResourceID); err != nil {
@@ -131,20 +150,20 @@ func Render(e mapping.Entry, f finding.Finding) ([]RenderedFile, error) {
 		}
 		data.SanitizedResourceID = SanitizeResourceID(id)
 		for _, rel := range e.Templates {
-			content, err := execute(rel, data)
+			content, err := execute(rel, data, mode)
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, RenderedFile{RelPath: ResourcePath(rel, id), Content: content, tpl: rel, data: data})
+			out = append(out, RenderedFile{RelPath: ResourcePath(rel, id), Content: content, tpl: rel, data: data, mode: mode})
 		}
 	}
 	for _, rel := range e.SharedTemplates {
 		sd := sharedDataFor(e, f)
-		content, err := execute(rel, sd)
+		content, err := execute(rel, sd, mode)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, RenderedFile{RelPath: rel, Content: content, tpl: rel, data: sd})
+		out = append(out, RenderedFile{RelPath: rel, Content: content, tpl: rel, data: sd, mode: mode})
 	}
 	return out, nil
 }
@@ -180,7 +199,7 @@ func displayResourceID(id string) string {
 	return d
 }
 
-func execute(rel string, data any) (string, error) {
+func execute(rel string, data any, mode Mode) (string, error) {
 	raw, err := mapping.TemplatesFS.ReadFile("templates/" + rel)
 	if err != nil {
 		return "", err
@@ -196,6 +215,10 @@ func execute(rel string, data any) (string, error) {
 	content := buf.String()
 	if sd, ok := data.(sharedData); ok && len(sd.Resources) > 0 {
 		content = injectHeaderLine(content, "# Generated for: "+strings.Join(sd.Resources, ", "))
+	}
+	if mode == ModeDeny && strings.HasPrefix(rel, "kyverno/") {
+		content = strings.ReplaceAll(content, auditActionsLine, denyActionsLine)
+		content = strings.ReplaceAll(content, auditCommentLine, denyCommentLine)
 	}
 	return content, nil
 }
@@ -303,7 +326,7 @@ func (s *Set) Files() ([]RenderedFile, error) {
 				sort.Strings(sd.Resources)
 				f.data = sd
 			}
-			content, err := execute(f.tpl, f.data)
+			content, err := execute(f.tpl, f.data, f.mode)
 			if err != nil {
 				return nil, err
 			}
@@ -317,11 +340,11 @@ func (s *Set) Files() ([]RenderedFile, error) {
 	}
 	if hasTerraform {
 		if _, exists := s.files[versionsTemplate]; !exists {
-			content, err := execute(versionsTemplate, struct{}{})
+			content, err := execute(versionsTemplate, struct{}{}, ModeAudit)
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, RenderedFile{RelPath: versionsTemplate, Content: content, tpl: versionsTemplate, data: struct{}{}})
+			out = append(out, RenderedFile{RelPath: versionsTemplate, Content: content, tpl: versionsTemplate, data: struct{}{}, mode: ModeAudit})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].RelPath < out[j].RelPath })

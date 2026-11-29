@@ -449,15 +449,15 @@ func TestAllTemplatesParseAndExecute(t *testing.T) {
 		}
 		rel := strings.TrimPrefix(p, "templates/")
 		if strings.HasPrefix(rel, "kyverno/") {
-			if _, err := execute(rel, sharedData{Resources: []string{"ns/pod"}}); err != nil {
+			if _, err := execute(rel, sharedData{Resources: []string{"ns/pod"}}, ModeAudit); err != nil {
 				t.Errorf("%s: %v", p, err)
 			}
-			if _, err := execute(rel, sharedData{}); err != nil {
+			if _, err := execute(rel, sharedData{}, ModeAudit); err != nil {
 				t.Errorf("%s: %v", p, err)
 			}
 			return nil
 		}
-		if _, err := execute(rel, resourceData{ResourceID: "x", SanitizedResourceID: "x", Title: "t", Articles: []string{"a"}}); err != nil {
+		if _, err := execute(rel, resourceData{ResourceID: "x", SanitizedResourceID: "x", Title: "t", Articles: []string{"a"}}, ModeAudit); err != nil {
 			t.Errorf("%s: %v", p, err)
 		}
 		return nil
@@ -725,6 +725,42 @@ func TestRegionalServiceTemplatesGetOneFilePerRegion(t *testing.T) {
 		}
 		if n != 2 {
 			t.Errorf("%s: files = %d, want 2", check, n)
+		}
+	}
+}
+
+func TestDenyModeRewritesOnlyKyvernoPolicies(t *testing.T) {
+	e := mapping.Entry{
+		Scanner: "prowler", Provider: "kubernetes", Title: "x", Articles: []string{"a"},
+		SharedTemplates: []string{"kyverno/block_hostnet.yaml", "terraform/variables_flow_log.tf"},
+	}
+	files, err := RenderMode(e, finding.Finding{ResourceID: "ns/pod-1"}, ModeDeny)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if strings.HasPrefix(f.RelPath, "kyverno/") {
+			if !strings.Contains(f.Content, "validationActions: [Deny]") || strings.Contains(f.Content, "Starts in Audit mode") {
+				t.Errorf("%s not switched to Deny:\n%s", f.RelPath, f.Content)
+			}
+			continue
+		}
+		if strings.Contains(f.Content, "validationActions: [Deny]") {
+			t.Errorf("%s must not change in Deny mode:\n%s", f.RelPath, f.Content)
+		}
+	}
+	audit, err := Render(e, finding.Finding{ResourceID: "ns/pod-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if strings.HasPrefix(f.RelPath, "kyverno/") {
+			continue
+		}
+		for _, a := range audit {
+			if a.RelPath == f.RelPath && a.Content != f.Content {
+				t.Errorf("%s differs between audit and deny", f.RelPath)
+			}
 		}
 	}
 }

@@ -1,0 +1,52 @@
+{
+  "tool": "k8s-remediate-nis2",
+  "version": "dev",
+  "mapping_version": 1,
+  "mapping_sha256": "c81c0dff1de81dff73059eb51b16aee3598f06e29b6ae6c459d1c22c17bd6b71",
+  "files": [
+    {
+      "path": "kyverno/block_hostipc.yaml",
+      "sha256": "b420ee25b6cee182cdb7a2476096d36146cb11a4c1dfd499530664995f4e49de"
+    },
+    {
+      "path": "kyverno/block_hostnet.yaml",
+      "sha256": "bc9f06b2c94ce162df07925bf92914e81b75dc31b5e67c7a3d3ed35efcec6045"
+    },
+    {
+      "path": "kyverno/block_hostpath.yaml",
+      "sha256": "abd21d3b0c5428ee1982f31668ceee107148da4ccc4f4efcb7478a0cc6dd5613"
+    },
+    {
+      "path": "kyverno/block_hostpid.yaml",
+      "sha256": "6c931df032ba43b1203343ac548049354b7b9060e3effff849dc73afbca63294"
+    },
+    {
+      "path": "kyverno/block_privilege_escalation.yaml",
+      "sha256": "c4c32a2ab274b117eb42ac2efb4f2f0f3c24277cc48cdf3daf64de55fb18eca2"
+    },
+    {
+      "path": "kyverno/block_privileged.yaml",
+      "sha256": "62fa24536c47f901274bf6c2d9c4774a461b379dc7d4ddbf961480ca349634ae"
+    },
+    {
+      "path": "kyverno/require_nonroot.yaml",
+      "sha256": "1913626fecca907b145cf3a1062109db3fef9a022b44a835706c6f6df4b417df"
+    },
+    {
+      "path": "kyverno/require_readonly_rootfs.yaml",
+      "sha256": "ee8b4381fa1abf0dc409a1e6d0d68ecbfa6b0c7995917798c9c4905b9fbc0997"
+    },
+    {
+      "path": "kyverno/require_seccomp.yaml",
+      "sha256": "9e69ac84639cb2d7b3c756739c14438ed8cd6a5545acb2f8cbe8462f235df7a6"
+    },
+    {
+      "path": "kyverno/restrict_capabilities.yaml",
+      "sha256": "34489a64cc0ae449b4f5886f231ccc03d5fd458d85bc4d460dd8ef5f1415000a"
+    },
+    {
+      "path": "mapping.md",
+      "sha256": "d0f30f10e99da2629bf8b30602b145b42955d1f610df05423259404bdecf3452"
+    }
+  ]
+}

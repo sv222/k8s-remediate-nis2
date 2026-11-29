@@ -15,6 +15,10 @@ func Markdown(rep Report) []byte {
 	fmt.Fprintln(&b)
 	fmt.Fprintln(&b, "> Nothing was applied. These are proposals; apply them, then re-scan to confirm the findings are fixed.")
 	fmt.Fprintln(&b)
+	if rep.KyvernoMode == "deny" {
+		fmt.Fprintln(&b, "> Kyverno policies are generated in Deny mode: new pods that break them are refused.")
+		fmt.Fprintln(&b)
+	}
 	if len(rep.Rows) == 0 {
 		fmt.Fprintln(&b, "No failed findings.")
 		return []byte(b.String())

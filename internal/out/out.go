@@ -69,12 +69,13 @@ type Input struct {
 }
 
 type Report struct {
-	Rows       []SummaryRow
-	Stats      Stats
-	Inputs     []Input
-	Accounts   []string
-	Manual     []Item
-	Suppressed []Item
+	Rows        []SummaryRow
+	Stats       Stats
+	Inputs      []Input
+	Accounts    []string
+	Manual      []Item
+	Suppressed  []Item
+	KyvernoMode string
 }
 
 type Manifest struct {
@@ -291,6 +292,10 @@ func evidenceMD(files []render.RenderedFile, rep Report, now time.Time) string {
 	fmt.Fprintf(&b, "Generated (UTC): %s, from the clock of the machine that ran the tool | Tool: k8s-remediate-nis2 %s | Mapping: version %d, SHA-256 `%s`\n",
 		now.UTC().Format(time.RFC3339), cell(version.Get()), mv, msha)
 	fmt.Fprintln(&b)
+	if rep.KyvernoMode == "deny" {
+		fmt.Fprintln(&b, "Kyverno policies are generated in Deny mode: new pods that break them are refused.")
+		fmt.Fprintln(&b)
+	}
 	if len(rep.Accounts) > 0 {
 		fmt.Fprintf(&b, "AWS account: %s\n\n", codes(rep.Accounts))
 	}

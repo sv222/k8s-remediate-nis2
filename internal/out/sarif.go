@@ -29,10 +29,11 @@ type sarifTool struct {
 }
 
 type sarifDriver struct {
-	Name           string      `json:"name"`
-	Version        string      `json:"version"`
-	InformationURI string      `json:"informationUri"`
-	Rules          []sarifRule `json:"rules"`
+	Name           string         `json:"name"`
+	Version        string         `json:"version"`
+	InformationURI string         `json:"informationUri"`
+	Properties     map[string]any `json:"properties,omitempty"`
+	Rules          []sarifRule    `json:"rules"`
 }
 
 type sarifText struct {
@@ -75,6 +76,9 @@ func SARIF(rep Report, outDir string) ([]byte, error) {
 			Rules:          []sarifRule{},
 		}},
 		Results: []sarifResult{},
+	}
+	if rep.KyvernoMode == "deny" {
+		run.Tool.Driver.Properties = map[string]any{"kyvernoMode": "deny"}
 	}
 	index := map[string]int{}
 	for _, r := range rep.Rows {

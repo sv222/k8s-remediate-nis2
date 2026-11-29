@@ -495,6 +495,7 @@ func TestErrorsAreReturned(t *testing.T) {
 		"unknown flag":     {"remediate", "--nope"},
 		"bad format":       {"remediate", "--prowler", "testdata/prowler_ocsf.json", "--input-format", "csv", "--out", dir},
 		"bad output":       {"remediate", "--prowler", "testdata/prowler_ocsf.json", "--format", "html", "--out", dir},
+		"bad kyverno mode": {"remediate", "--prowler", "testdata/prowler_ocsf.json", "--kyverno-mode", "block", "--out", dir},
 		"format mismatch":  {"remediate", "--prowler", "testdata/prowler_ocsf.json", "--input-format", "asff", "--out", dir},
 	}
 	for name, args := range cases {
@@ -659,5 +660,150 @@ func TestAWSServicesStatuses(t *testing.T) {
 	}
 	if strings.Contains(files["mapping.md"], "eu-central-1") || strings.Contains(files["mapping.md"], "3ac1f2d4e5b6a7980c1d2e3f4a5b6c7d") {
 		t.Errorf("the PASS records must not appear in mapping.md")
+	}
+}
+
+func TestGoldenDeny(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+	}{
+		{"legacy_and_bench", []string{"--prowler", "testdata/prowler_legacy.json", "--kube-bench", "testdata/kube_bench.json"}},
+		{"prowler_kubernetes", []string{"--prowler", "testdata/prowler_kubernetes.json"}},
+		{"kube_bench_gke", []string{"--kube-bench", "testdata/kube_bench_gke.json"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			out := filepath.Join(t.TempDir(), "remediation")
+			if _, err := execute(t, append([]string{"remediate", "--out", out, "--kyverno-mode", "deny"}, c.args...)...); err != nil {
+				t.Fatal(err)
+			}
+			got := tree(t, out)
+			golden := filepath.Join("testdata", "golden_deny", c.name)
+			if os.Getenv("UPDATE_GOLDEN") != "" {
+				if err := os.RemoveAll(golden); err != nil {
+					t.Fatal(err)
+				}
+				for rel, content := range got {
+					p := filepath.Join(golden, filepath.FromSlash(rel))
+					if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				return
+			}
+			want := tree(t, golden)
+			if strings.Join(sortedKeys(got), ",") != strings.Join(sortedKeys(want), ",") {
+				t.Fatalf("file set differs\n got: %v\nwant: %v", sortedKeys(got), sortedKeys(want))
+			}
+			for rel, content := range want {
+				if got[rel] != content {
+					t.Errorf("%s differs\n--- got ---\n%s\n--- want ---\n%s", rel, got[rel], content)
+				}
+			}
+		})
+	}
+}
+
+func TestDenyModeWarnsAndWritesDenyPolicies(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "remediation")
+	root := NewRootCmd()
+	var stdout, stderr bytes.Buffer
+	root.SetOut(&stdout)
+	root.SetErr(&stderr)
+	root.SetArgs([]string{"remediate", "--prowler", "testdata/prowler_kubernetes.json", "--out", out, "--kyverno-mode", "deny"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	warning := "policies are generated in Deny mode: new pods that break them are refused"
+	if strings.Count(stderr.String(), warning) != 1 {
+		t.Errorf("stderr does not hold the Deny warning once:\n%s", stderr.String())
+	}
+	files := tree(t, out)
+	for _, rel := range []string{"kyverno/restrict_capabilities.yaml", "kyverno/require_seccomp.yaml", "kyverno/require_readonly_rootfs.yaml"} {
+		pol := files[rel]
+		if !strings.Contains(pol, "validationActions: [Deny]") || strings.Contains(pol, "validationActions: [Audit]") {
+			t.Errorf("%s keeps Audit actions:\n%s", rel, pol)
+		}
+		if !strings.Contains(pol, "Starts in Deny mode. New pods that break the policy are refused.") {
+			t.Errorf("%s keeps the Audit header comment:\n%s", rel, pol)
+		}
+	}
+	if _, ok := files["terraform/versions.tf"]; ok {
+		t.Error("a kubernetes only run must not write terraform files")
+	}
+}
+
+func TestDenyModeShowsInMarkdownSarifAndEvidence(t *testing.T) {
+	dir := t.TempDir()
+	root := NewRootCmd()
+	var stdout, stderr bytes.Buffer
+	root.SetOut(&stdout)
+	root.SetErr(&stderr)
+	root.SetArgs([]string{"remediate", "--prowler", "testdata/prowler_kubernetes.json", "--out", filepath.Join(dir, "md"), "--format", "markdown", "--kyverno-mode", "deny"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout.String(), "> Kyverno policies are generated in Deny mode: new pods that break them are refused.") {
+		t.Errorf("markdown lacks the Deny note:\n%s", stdout.String())
+	}
+	root = NewRootCmd()
+	stdout.Reset()
+	stderr.Reset()
+	root.SetOut(&stdout)
+	root.SetErr(&stderr)
+	root.SetArgs([]string{"remediate", "--prowler", "testdata/prowler_kubernetes.json", "--out", filepath.Join(dir, "sarif"), "--format", "sarif", "--kyverno-mode", "deny"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	var log struct {
+		Runs []struct {
+			Tool struct {
+				Driver struct {
+					Properties map[string]string `json:"properties"`
+				} `json:"driver"`
+			} `json:"tool"`
+		} `json:"runs"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &log); err != nil {
+		t.Fatalf("stdout is not JSON: %v", err)
+	}
+	if len(log.Runs) != 1 || log.Runs[0].Tool.Driver.Properties["kyvernoMode"] != "deny" {
+		t.Errorf("SARIF does not show the Deny mode: %+v", log)
+	}
+	root = NewRootCmd()
+	stdout.Reset()
+	stderr.Reset()
+	root.SetOut(&stdout)
+	root.SetErr(&stderr)
+	root.SetArgs([]string{"remediate", "--prowler", "testdata/prowler_kubernetes.json", "--out", filepath.Join(dir, "ev"), "--export-evidence", "--kyverno-mode", "deny"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(tree(t, filepath.Join(dir, "ev"))["evidence.md"], "Kyverno policies are generated in Deny mode: new pods that break them are refused.") {
+		t.Error("evidence.md lacks the Deny note")
+	}
+}
+
+func TestDenyRunsAreByteIdentical(t *testing.T) {
+	first := filepath.Join(t.TempDir(), "one")
+	second := filepath.Join(t.TempDir(), "two")
+	for _, out := range []string{first, second} {
+		if _, err := execute(t, "remediate", "--prowler", "testdata/prowler_kubernetes.json", "--out", out, "--kyverno-mode", "deny"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := tree(t, first)
+	want := tree(t, second)
+	if strings.Join(sortedKeys(got), ",") != strings.Join(sortedKeys(want), ",") {
+		t.Fatalf("file sets differ: %v vs %v", sortedKeys(got), sortedKeys(want))
+	}
+	for rel, content := range want {
+		if got[rel] != content {
+			t.Errorf("%s differs between two Deny runs of the same input", rel)
+		}
 	}
 }

@@ -1,0 +1,68 @@
+{
+  "tool": "k8s-remediate-nis2",
+  "version": "dev",
+  "mapping_version": 1,
+  "mapping_sha256": "c81c0dff1de81dff73059eb51b16aee3598f06e29b6ae6c459d1c22c17bd6b71",
+  "files": [
+    {
+      "path": "kyverno/block_hostnet.yaml",
+      "sha256": "5f2e55fb2a6ae8669718f64e8f34273c22f3d6b6144caad790a66c0ec2cd0ba2"
+    },
+    {
+      "path": "kyverno/block_hostpath.yaml",
+      "sha256": "00e49eb0bc59be6ab8dc9a364e6282fee5882af3627cbd258df6ce1790d6059d"
+    },
+    {
+      "path": "kyverno/block_hostpid.yaml",
+      "sha256": "8506c1d4fb98e1819086e4dc5f1090af215928bbe912d4a601bcfc5861d4e9b5"
+    },
+    {
+      "path": "kyverno/block_hostport.yaml",
+      "sha256": "5f3be2ede4ecce0ab295c00c12513dc7b5f95cbc19176096ab6f35eb1b46146e"
+    },
+    {
+      "path": "kyverno/block_privileged.yaml",
+      "sha256": "ae0d408e4e588c547ec5a4044330d4ddc14e2dcf6c7922b7419f61a957d02d82"
+    },
+    {
+      "path": "kyverno/require_nonroot.yaml",
+      "sha256": "f6645f3c0db3c342198b0a71b00a8bc8e1ee95c9e8da922e1d08d430eca024e8"
+    },
+    {
+      "path": "kyverno/require_seccomp.yaml",
+      "sha256": "a69948dbde84dcd59b617bd9a2479c49b02d88c4c9a02f4d034358033e737361"
+    },
+    {
+      "path": "kyverno/restrict_capabilities.yaml",
+      "sha256": "50d26e2827cb3d8bff4bffae71d45b72951f07051a6adbbc6e0054df91886855"
+    },
+    {
+      "path": "terraform/ebs_default_encryption__000000000000_us-east-1.tf",
+      "sha256": "f81eec51791c18b78395166803dcf9a15255635ba90d8e2550b5ff64aa8c5ba3"
+    },
+    {
+      "path": "terraform/s3_encryption_kms__acme-backup-dump.tf",
+      "sha256": "d2eada89a186e4234033504e41f1542825a56501c71205752e2d05340667819a"
+    },
+    {
+      "path": "terraform/s3_public_access_block__acme-customer-exports.tf",
+      "sha256": "0fdd5a1ba30ad117648804a07a0bdc58ad010bf85e4de28490fa0741cc6a1cca"
+    },
+    {
+      "path": "terraform/s3_public_access_block__acme-public-logs.tf",
+      "sha256": "999b3f1e881d0551ecd8af5bea50e621718b9656e8dd82807e972d3e0ce88fc7"
+    },
+    {
+      "path": "terraform/variables_kms_key.tf",
+      "sha256": "fd19e0942db0c53a49d37286c171af4d5217679a7232ceb336f79bed0193f262"
+    },
+    {
+      "path": "terraform/versions.tf",
+      "sha256": "7bf541d7b20cd96e15cfe5beaacbdcdcc4f9cf8ab2407437224a1f3db2b54907"
+    },
+    {
+      "path": "mapping.md",
+      "sha256": "9ec989a419360e26679d08f55104d79941134e74c4f980f14967dc3665f83e99"
+    }
+  ]
+}
