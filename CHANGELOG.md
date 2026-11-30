@@ -13,7 +13,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   tool covered as guidance only: `nis2-restrict-capabilities` (drop `ALL`, add back only
   `NET_BIND_SERVICE`, which covers `NET_RAW`), `nis2-block-hostport`,
   `nis2-require-seccomp` (`RuntimeDefault` or `Localhost`, container values override the
-  pod value) and `nis2-require-readonly-rootfs`. They match pods and
+  pod value) and `nis2-require-readonly-rootfs`. They cover pods and
   `pods/ephemeralcontainers`, skip the system namespaces and start in Audit mode. The
   Prowler Kubernetes checks and the kube-bench controls for these controls now generate
   the policies; the guidance text stays in the generated file as a comment. No kube-bench
@@ -25,7 +25,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   report, and prints one warning on stderr. Output in the default mode is unchanged.
 - `scripts/e2e-kubernetes.sh` deploys a bad pod for every new policy and a good pod that
   passes all eleven policies, generates the deny step with `--kyverno-mode deny` instead
-  of a hand edit, and checks that a new bad pod per policy is refused.
+  of a hand edit, and checks that a new bad pod for the privileged and each new policy is
+  refused.
+
+### Fixed
+
+- Policies that also matched `pods/ephemeralcontainers` did not apply to Deployments,
+  CronJobs and other pod controllers, because that rule turns off Kyverno autogen. In 0.7.0
+  this affected `nis2-block-privileged`, `nis2-block-privilege-escalation` and
+  `nis2-require-run-as-non-root`. The `kubectl debug` rule now lives in a second policy,
+  `<name>-ephemeral`, in the same file. `make policy-test` checks a bad Deployment and a bad
+  CronJob against every policy.
 
 ## [0.7.0] - 2026-11-21
 

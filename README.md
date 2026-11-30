@@ -197,8 +197,10 @@ report still works. A report with only unsupported providers is an error.
   until users change them.
 - `cloudtrail_multi_region` creates a new trail. If a trail already logs management events,
   the new one is a paid second copy: turn on multi-region for the existing trail instead.
-- Kyverno policies also match `pods/ephemeralcontainers` (for `kubectl debug`). This was
-  not tested on a live cluster.
+- Seven policy files also hold a second policy, `<name>-ephemeral`, for
+  `pods/ephemeralcontainers` (for `kubectl debug`). It is separate because Kyverno applies
+  a policy to Deployments and other pod controllers only when the policy matches `pods` and
+  nothing else. The second policy was not tested on a live cluster.
 - SSE-KMS breaks S3 and ELB log delivery to a bucket. List log target buckets in
   `kms_excluded_buckets`. Keys are per region (`kms_key_arns`).
 - Some checks are guidance only on purpose. EKS endpoint settings are not in your
@@ -386,13 +388,14 @@ RDS instance has no real database engine.
   that break the pod security rules, scans with Prowler, runs the tool, applies the generated
   policies in Audit mode, waits until the Kyverno policy reports list every bad pod, runs the
   tool again with `--kyverno-mode deny`, applies those policies and checks that a new bad pod
-  for every policy is refused and a pod that follows all eleven rules is admitted. It is not
-  part of CI: the Prowler install and the scan are too slow for a hosted runner.
+  for the privileged and the four Restricted policies is refused and a pod that follows all
+  eleven rules is admitted. It is not part of CI: the Prowler install and the scan are too
+  slow for a hosted runner.
 - **SARIF:** the output of the demo reports validates against the SARIF 2.1.0 JSON schema. An
   upload to GitHub code scanning was not tested.
 - **Kyverno:** `make policy-test` runs the eleven policies through the Kyverno 1.19.1 CLI
-  against good and bad pods. A real Kyverno 1.19.1 admission tested the first three policies,
-  not the host PID, host IPC, hostPath, privilege escalation and Restricted policies.
+  against good and bad pods, and checks that each one fails a bad Deployment and a bad
+  CronJob. Pod controllers were checked with the CLI only, not on a real cluster.
 - **Unit and property tests:** `make test` compares output with golden files in
   `cmd/testdata/golden`. Property tests check that no generated `.tf` contains an
   internet-wide CIDR for random resource IDs, that file names stay inside the output
