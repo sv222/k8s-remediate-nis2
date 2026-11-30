@@ -1,6 +1,6 @@
 # NIS2/DORA remediation: restrict container capabilities (Pod Security Standards Restricted).
 # Needs Kyverno 1.17 or later.
-# The pods/ephemeralcontainers rule also covers kubectl debug.
+# The second policy covers kubectl debug. It is separate because a pods/ephemeralcontainers rule makes Kyverno skip Deployments and other controllers.
 # Starts in Audit mode. Review the policy reports, then change validationActions to Deny.
 # Guidance: set securityContext.capabilities.drop: [ALL] on every container and add back only what it really needs, for example NET_BIND_SERVICE for low ports. Find the pods that add capabilities with kubectl get pods -A -o json. Roll the workloads after the change and watch for permission errors.
 # Generated for: kube-system/coredns-674b8bbfcf-ks962
@@ -23,6 +23,36 @@ spec:
         apiVersions: ["v1"]
         operations: ["CREATE", "UPDATE"]
         resources: ["pods"]
+  matchConditions:
+    - name: skip-system-namespaces
+      expression: "!(object.metadata.namespace in ['kube-system', 'kube-public', 'kube-node-lease', 'kyverno'])"
+  variables:
+    - name: initContainers
+      expression: "object.spec.?initContainers.orValue([])"
+    - name: ephemeralContainers
+      expression: "object.spec.?ephemeralContainers.orValue([])"
+  validations:
+    - expression: >-
+        object.spec.containers.all(c, c.?securityContext.?capabilities.?drop.orValue([]).exists(d, d == "ALL") && c.?securityContext.?capabilities.?add.orValue([]).all(a, a == "NET_BIND_SERVICE")) &&
+        variables.initContainers.all(c, c.?securityContext.?capabilities.?drop.orValue([]).exists(d, d == "ALL") && c.?securityContext.?capabilities.?add.orValue([]).all(a, a == "NET_BIND_SERVICE")) &&
+        variables.ephemeralContainers.all(c, c.?securityContext.?capabilities.?drop.orValue([]).exists(d, d == "ALL") && c.?securityContext.?capabilities.?add.orValue([]).all(a, a == "NET_BIND_SERVICE"))
+      message: "Containers must drop ALL capabilities and may add back only NET_BIND_SERVICE"
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: nis2-restrict-capabilities-ephemeral
+  annotations:
+    policies.kyverno.io/title: Restrict added capabilities (kubectl debug)
+    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/severity: medium
+spec:
+  validationActions: [Audit]
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
       - apiGroups: [""]
         apiVersions: ["v1"]
         operations: ["UPDATE"]

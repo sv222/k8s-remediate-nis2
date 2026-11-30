@@ -6,7 +6,7 @@
   "files": [
     {
       "path": "kyverno/require_seccomp.yaml",
-      "sha256": "a69948dbde84dcd59b617bd9a2479c49b02d88c4c9a02f4d034358033e737361"
+      "sha256": "9c4859b4b57642019cfabc610dbc12a035987ba5a6c4a5ef2451f2aafdbf0663"
     },
     {
       "path": "mapping.md",

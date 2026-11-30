@@ -18,23 +18,23 @@
     },
     {
       "path": "kyverno/block_hostport.yaml",
-      "sha256": "5f3be2ede4ecce0ab295c00c12513dc7b5f95cbc19176096ab6f35eb1b46146e"
+      "sha256": "4e1e3c8db51772aae2cf4ce8d6a6eeb191ce5e6df246fd0c30193a16519469ee"
     },
     {
       "path": "kyverno/block_privileged.yaml",
-      "sha256": "ae0d408e4e588c547ec5a4044330d4ddc14e2dcf6c7922b7419f61a957d02d82"
+      "sha256": "51f5e4f0675b46198e9d14f6113138b568660a139ee21277a93195b3624e90fc"
     },
     {
       "path": "kyverno/require_nonroot.yaml",
-      "sha256": "f6645f3c0db3c342198b0a71b00a8bc8e1ee95c9e8da922e1d08d430eca024e8"
+      "sha256": "e17d0ceec1211a71a63c11906ae280ea29d0caf45034489c9640fc2157662de0"
     },
     {
       "path": "kyverno/require_seccomp.yaml",
-      "sha256": "a69948dbde84dcd59b617bd9a2479c49b02d88c4c9a02f4d034358033e737361"
+      "sha256": "9c4859b4b57642019cfabc610dbc12a035987ba5a6c4a5ef2451f2aafdbf0663"
     },
     {
       "path": "kyverno/restrict_capabilities.yaml",
-      "sha256": "50d26e2827cb3d8bff4bffae71d45b72951f07051a6adbbc6e0054df91886855"
+      "sha256": "b1aaef154c9ab430a4dec101e21f2e2ccb19766b3069f85c049dda265994e6d7"
     },
     {
       "path": "terraform/ebs_default_encryption__000000000000_us-east-1.tf",

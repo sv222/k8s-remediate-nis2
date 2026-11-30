@@ -18,11 +18,11 @@
     },
     {
       "path": "kyverno/block_privilege_escalation.yaml",
-      "sha256": "487a1f9c470be45f15d04d22de67dd32e3b53acef8af67ce10e4676b476a7fe5"
+      "sha256": "eb3486f2ffe867fb4bd6636d6517c2fb00cf1de1058481b711a915afc682aa0a"
     },
     {
       "path": "kyverno/block_privileged.yaml",
-      "sha256": "f682cf7b45ea894180093ae1e11863fe89e86589f73de17ea0c5ee312d5788b6"
+      "sha256": "c9284598d1f5bfaa3bc73e4f55e13a916556b80889fa495fd51556ce5802c059"
     },
     {
       "path": "mapping.md",

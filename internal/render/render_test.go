@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -413,26 +414,42 @@ func TestEveryMappedTemplateRenders(t *testing.T) {
 		}
 		for _, f := range files {
 			if strings.HasPrefix(f.RelPath, "kyverno/") {
-				var doc map[string]any
-				if err := yaml.Unmarshal([]byte(f.Content), &doc); err != nil {
-					t.Errorf("%s: invalid YAML: %v", f.RelPath, err)
-					continue
-				}
-				if doc["apiVersion"] != "policies.kyverno.io/v1" || doc["kind"] != "ValidatingPolicy" {
-					t.Errorf("%s: apiVersion = %v, kind = %v", f.RelPath, doc["apiVersion"], doc["kind"])
-				}
-				spec := doc["spec"].(map[string]any)
-				if actions, _ := spec["validationActions"].([]any); len(actions) != 1 || actions[0] != "Audit" {
-					t.Errorf("%s: validationActions = %v, want [Audit]", f.RelPath, spec["validationActions"])
-				}
-				for _, ns := range []string{"kube-system", "kube-public", "kube-node-lease", "kyverno"} {
-					if !strings.Contains(f.Content, ns) {
-						t.Errorf("%s: namespace %s not excluded", f.RelPath, ns)
+				names := map[string]bool{}
+				for _, part := range strings.Split(f.Content, "\n---\n") {
+					var doc map[string]any
+					if err := yaml.Unmarshal([]byte(part), &doc); err != nil {
+						t.Errorf("%s: invalid YAML: %v", f.RelPath, err)
+						continue
 					}
-				}
-				meta := doc["metadata"].(map[string]any)
-				if strings.Contains(meta["name"].(string), "example") || strings.Contains(meta["name"].(string), "cluster") {
-					t.Errorf("%s: policy name depends on a resource: %v", f.RelPath, meta["name"])
+					if doc["apiVersion"] != "policies.kyverno.io/v1" || doc["kind"] != "ValidatingPolicy" {
+						t.Errorf("%s: apiVersion = %v, kind = %v", f.RelPath, doc["apiVersion"], doc["kind"])
+					}
+					spec := doc["spec"].(map[string]any)
+					if actions, _ := spec["validationActions"].([]any); len(actions) != 1 || actions[0] != "Audit" {
+						t.Errorf("%s: validationActions = %v, want [Audit]", f.RelPath, spec["validationActions"])
+					}
+					var resources []string
+					for _, rule := range spec["matchConstraints"].(map[string]any)["resourceRules"].([]any) {
+						for _, r := range rule.(map[string]any)["resources"].([]any) {
+							resources = append(resources, r.(string))
+						}
+					}
+					if slices.Contains(resources, "pods") && len(resources) != 1 {
+						t.Errorf("%s: a policy that matches pods must match nothing else, or Kyverno skips Deployments and other controllers: %v", f.RelPath, resources)
+					}
+					for _, ns := range []string{"kube-system", "kube-public", "kube-node-lease", "kyverno"} {
+						if !strings.Contains(part, ns) {
+							t.Errorf("%s: namespace %s not excluded", f.RelPath, ns)
+						}
+					}
+					name := doc["metadata"].(map[string]any)["name"].(string)
+					if names[name] {
+						t.Errorf("%s: policy name %s used twice", f.RelPath, name)
+					}
+					names[name] = true
+					if strings.Contains(name, "example") || strings.Contains(name, "cluster") {
+						t.Errorf("%s: policy name depends on a resource: %v", f.RelPath, name)
+					}
 				}
 			}
 			if strings.Contains(f.Content, "ARN_PLACEHOLDER") {

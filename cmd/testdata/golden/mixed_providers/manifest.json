@@ -14,7 +14,7 @@
     },
     {
       "path": "kyverno/block_privileged.yaml",
-      "sha256": "e48d1e74b33bbfdcd20d4ca515a9d5d33cbe4e8998a88bd8f2b87ba4d302efee"
+      "sha256": "7fc26954a589f82fc9459bcd146958c5db44979a0c155d4f47a5288d0b7b7116"
     },
     {
       "path": "terraform/ebs_default_encryption__000000000000_us-east-1.tf",
