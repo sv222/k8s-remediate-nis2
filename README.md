@@ -408,9 +408,11 @@ RDS instance has no real database engine.
   AWS provider 6.67.0) on the generated code of the test reports and of a random-ID corpus.
 - **CI:** build, vet, test with the race detector, gofmt, `go mod tidy`, staticcheck,
   govulncheck, the Kyverno policy test and the Terraform check.
-- **Code scanning:** a workflow runs the tool on the OCSF demo report with `--format sarif`,
-  checks that the file parses as SARIF 2.1.0 with the expected results, and uploads it to
-  GitHub code scanning.
+- **SARIF check:** a workflow runs the tool on the OCSF demo report with `--format sarif` and
+  checks that the file parses as SARIF 2.1.0 with the expected results. It does not upload the
+  demo findings anywhere.
+- **CodeQL:** a workflow scans the Go code with CodeQL on every push and pull request, and
+  once a week.
 
 Not verified:
 
@@ -419,11 +421,44 @@ Not verified:
 - Kyverno matching of the `pods/ephemeralcontainers` subresource on a live cluster. The
   Kyverno CLI test loads the policies but does not model subresource requests.
 - Prowler Kubernetes versions other than 5.51.0. Check ids come from that version.
-- The release workflow (SBOM, cosign signature). It runs only on a tag.
 - kube-bench output from a real EKS, AKS or GKE cluster. The guidance for these providers was not
   run against them.
 - Other kube-bench benchmark versions end to end. IDs are checked against kube-bench 0.16.0 only.
 - Review of the mappings by legal or compliance experts.
+
+## Verify a release
+
+Every release since v0.3.0 has `checksums.txt`, a keyless cosign bundle `checksums.txt.sigstore.json`,
+and an SBOM (SPDX JSON) `<archive>.sbom.json` per archive. The release workflow (`.github/workflows/release.yml`)
+builds the files on a GitHub-hosted runner and signs `checksums.txt` with the identity of that workflow.
+Releases v0.1.0 and v0.2.0 have no signature or SBOM.
+
+```sh
+VERSION=0.8.0
+ARCHIVE=k8s-remediate-nis2_${VERSION}_linux_amd64.tar.gz
+BASE=https://github.com/sv222/k8s-remediate-nis2/releases/download/v${VERSION}
+curl -fsSLO "$BASE/$ARCHIVE" -O "$BASE/checksums.txt" -O "$BASE/checksums.txt.sigstore.json" -O "$BASE/$ARCHIVE.sbom.json"
+
+cosign verify-blob checksums.txt \
+  --bundle checksums.txt.sigstore.json \
+  --certificate-identity "https://github.com/sv222/k8s-remediate-nis2/.github/workflows/release.yml@refs/tags/v${VERSION}" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+sha256sum --ignore-missing -c checksums.txt
+```
+
+`cosign` prints `Verified OK` when the signature, the workflow identity and the tag match.
+`sha256sum` prints `OK` for the archive. The archive hash is a line of the signed `checksums.txt`,
+so a matching hash means the archive is the one the workflow built.
+
+Check that the SBOM is valid JSON and list its packages:
+
+```sh
+jq -r '.spdxVersion, (.packages | length)' "$ARCHIVE.sbom.json"
+jq -r '.packages[].name' "$ARCHIVE.sbom.json" | sort | head
+```
+
+On macOS use `shasum -a 256 -c checksums.txt --ignore-missing`. For the Windows archive use the `.zip` name.
 
 ## Limitations and roadmap
 
