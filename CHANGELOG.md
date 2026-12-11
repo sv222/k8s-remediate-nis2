@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-11
+
 ### Added
 
 - Four Kyverno policies for the Pod Security Standard Restricted pod controls that the
@@ -36,6 +38,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   `nis2-require-run-as-non-root`. The `kubectl debug` rule now lives in a second policy,
   `<name>-ephemeral`, in the same file. `make policy-test` checks a bad Deployment and a bad
   CronJob against every policy.
+
+### Changed
+
+- The `SARIF check` workflow (was `Code scanning`) still builds the tool and checks that the SARIF output of the
+  demo report is valid SARIF 2.1.0, but it no longer uploads it to GitHub code scanning. The
+  demo report holds made-up findings, which showed up as alerts of this repository. A new
+  `CodeQL` workflow scans the Go code.
+- The release workflow uses the matching section of this file as the release notes.
 
 ## [0.7.0] - 2026-11-21
 
@@ -190,7 +200,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Terraform templates for S3 public access block, S3 encryption and security group ingress.
 - `mapping.md` summary and `evidence.md` report with input SHA-256 hashes.
 
-[Unreleased]: https://github.com/sv222/k8s-remediate-nis2/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/sv222/k8s-remediate-nis2/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/sv222/k8s-remediate-nis2/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/sv222/k8s-remediate-nis2/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/sv222/k8s-remediate-nis2/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/sv222/k8s-remediate-nis2/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/sv222/k8s-remediate-nis2/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/sv222/k8s-remediate-nis2/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/sv222/k8s-remediate-nis2/compare/v0.1.0...v0.2.0

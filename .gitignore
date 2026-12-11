@@ -7,3 +7,6 @@ remediation/
 temp/
 *.test
 *.out
+DEVELOPMENT.md
+.claude/
+.superpowers/
