@@ -11,16 +11,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
-- Four Kyverno policies for the Pod Security Standard Restricted pod controls that the
-  tool covered as guidance only: `nis2-restrict-capabilities` (drop `ALL`, add back only
-  `NET_BIND_SERVICE`, which covers `NET_RAW`), `nis2-block-hostport`,
-  `nis2-require-seccomp` (`RuntimeDefault` or `Localhost`, container values override the
-  pod value) and `nis2-require-readonly-rootfs`. They cover pods and
-  `pods/ephemeralcontainers`, skip the system namespaces and start in Audit mode. The
-  Prowler Kubernetes checks and the kube-bench controls for these controls now generate
-  the policies; the guidance text stays in the generated file as a comment. No kube-bench
-  0.16.0 benchmark has a read-only root filesystem control, so that policy maps from
-  Prowler only.
+- Four Kyverno policies for pod controls that the tool covered as guidance only:
+  `nis2-restrict-capabilities` (drop `ALL`, add back only `NET_BIND_SERVICE`, which covers
+  `NET_RAW`), `nis2-block-hostport`, `nis2-require-seccomp` (`RuntimeDefault` or
+  `Localhost`, container values override the pod value) and `nis2-require-readonly-rootfs`.
+  Capabilities and seccomp are Pod Security Standards Restricted controls, hostPort is a
+  Baseline control and a read-only root filesystem is a CIS hardening control, not a Pod
+  Security Standards control. They cover pods and `pods/ephemeralcontainers`, skip the
+  system namespaces and start in Audit mode. The Prowler Kubernetes checks and the
+  kube-bench controls for these controls now generate the policies; the guidance text
+  stays in the generated file as a comment. No kube-bench 0.16.0 benchmark has a read-only
+  root filesystem control, so that policy maps from Prowler only.
 - `--kyverno-mode audit|deny` (default `audit`). `deny` writes
   `validationActions: [Deny]` into every generated Kyverno policy, says so in the header
   comment, notes the mode in the markdown summary, the SARIF output and the evidence
@@ -28,7 +29,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `scripts/e2e-kubernetes.sh` deploys a bad pod for every new policy and a good pod that
   passes all eleven policies, generates the deny step with `--kyverno-mode deny` instead
   of a hand edit, and checks that a new bad pod for the privileged and each new policy is
-  refused.
+  refused. It also checks, on Kubernetes 1.33 with Kyverno 1.19.1, that Deny mode does not
+  block label, finalizer and Job updates of pods that already break a rule, that every
+  policy refuses a bad Pod, Deployment, StatefulSet, DaemonSet, Job, CronJob and
+  ReplicationController, and that `kubectl debug` is checked.
+- `--skip-namespaces LIST` sets the namespaces that the generated Kyverno policies skip.
+  The default is the list used before: `kube-system,kube-public,kube-node-lease,kyverno`.
+- Report files with a UTF-8 or UTF-16 byte order mark are read. Before, they failed with
+  `unsupported Prowler layout` or `invalid kube-bench JSON`.
 
 ### Fixed
 
@@ -38,6 +46,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   `nis2-require-run-as-non-root`. The `kubectl debug` rule now lives in a second policy,
   `<name>-ephemeral`, in the same file. `make policy-test` checks a bad Deployment and a bad
   CronJob against every policy.
+- In Deny mode, the pod policies blocked every update of a pod that already broke a rule:
+  a label, a finalizer, and the tracking finalizer of a Job, so such a Job never
+  completed. The policies now check a pod on create and on an update that changes
+  `spec`, and the same for the pod template of a controller. This affects 0.7.0 too.
+- ReplicationController objects were admitted with any violation. The policies now list
+  the pod controllers for Kyverno autogen: Deployment, StatefulSet, DaemonSet, Job, CronJob,
+  ReplicationController and ReplicaSet. Kyverno's default resource filters skip ReplicaSet
+  objects; remove `[ReplicaSet,*,*]` and `[ReplicaSet/?*,*,*]` from the `kyverno`
+  ConfigMap to check them. Pods are checked either way.
+- The header of a generated policy lists at most 20 affected resources and the number of
+  the rest. `mapping.md` has the full list.
 
 ### Changed
 
@@ -46,6 +65,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   demo report holds made-up findings, which showed up as alerts of this repository. A new
   `CodeQL` workflow scans the Go code.
 - The release workflow uses the matching section of this file as the release notes.
+- The demo output in the README is the output of a real run, and a test compares them.
 
 ## [0.7.0] - 2026-11-21
 
