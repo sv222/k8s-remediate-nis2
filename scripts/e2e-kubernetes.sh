@@ -223,7 +223,7 @@ log "run Prowler $PROWLER_VERSION in a venv"
 python3 -m venv "$WORK/venv"
 "$WORK/venv/bin/pip" install -q "prowler-cloud==$PROWLER_VERSION"
 set +e
-"$WORK/venv/bin/prowler" kubernetes --no-banner -M json-ocsf -o "$WORK/scan" --output-filename scan >"$WORK/scan.log" 2>&1
+"$WORK/venv/bin/prowler" kubernetes --kubeconfig-file "${KUBECONFIG:-$HOME/.kube/config}" --no-banner -M json-ocsf -o "$WORK/scan" --output-filename scan >"$WORK/scan.log" 2>&1
 rc=$?
 set -e
 [ "$rc" = 0 ] || [ "$rc" = 3 ] || { tail -20 "$WORK/scan.log" >&2; die "prowler failed with exit code $rc"; }
