@@ -128,7 +128,7 @@ for _ in $(seq 1 12); do
   fi
 done
 [ "$refused" = 1 ] || die "Deny mode did not refuse a privileged pod"
-grep -q "Privileged containers are prohibited" <<<"$msg" || die "the refusal does not name the policy: $msg"
+grep -q "denied the request: Policy nis2-" <<<"$msg" || die "the refusal does not name a nis2 policy: $msg"
 echo "privileged pod refused in Deny mode, as expected"
 
 kubectl -n kube-system run ok-system --image=nginx:alpine --overrides="$BADPOD" >/dev/null || die "a privileged pod in kube-system was refused"
