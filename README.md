@@ -37,13 +37,14 @@ k8s-remediate-nis2 remediate \
 ```
 
 ```text
-failed findings: 28, files written: 15 (nothing is applied), output: out
+failed findings: 32, files written: 18 (nothing is applied), output: out
 ```
 
 ```text
 out/
   kyverno/     block_hostnet.yaml  block_hostpath.yaml  block_hostpid.yaml
-               block_privileged.yaml  require_nonroot.yaml
+               block_hostport.yaml  block_privileged.yaml  require_nonroot.yaml
+               require_seccomp.yaml  restrict_capabilities.yaml
   terraform/   s3_public_access_block__acme-public-logs.tf
                s3_encryption_kms__acme-backup-dump.tf
                sg_restrict_ssh__sg-a899c3f6063affe1f.tf
@@ -88,8 +89,8 @@ each input file (of the bytes that were parsed) and of each generated file, the 
 version, the AWS account and the open items per row.
 
 ```text
-Records read: 143 | Failed findings (FAIL): 23 | Manual WARN treated as gap: 5 | Passed: 66 | Manual or not assessed: 49 | Other status: 0 | Suppressed (muted): 0 | Duplicate records ignored: 0
-Status of the 28 rows below: code generated: 6 | follow-up required: 8 | guidance only: 2 | no mapping: 12 | skipped: 0
+Records read: 143 | Failed findings (FAIL): 23 | Manual WARN treated as gap: 9 | Passed: 66 | Manual or not assessed: 45 | Other status: 0 | Suppressed (muted): 0 | Duplicate records ignored: 0
+Status of the 32 rows below: code generated: 6 | follow-up required: 12 | guidance only: 2 | no mapping: 12 | skipped: 0
 ```
 
 ## Notice and disclaimer
