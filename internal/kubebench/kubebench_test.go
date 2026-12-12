@@ -3,6 +3,7 @@ package kubebench
 import (
 	"os"
 	"testing"
+	"unicode/utf16"
 
 	"github.com/sv222/k8s-remediate-nis2/internal/finding"
 )
@@ -86,6 +87,34 @@ func TestParseRejects(t *testing.T) {
 	for _, in := range []string{"", "{}", `{"Controls":[]}`, "not json"} {
 		if _, err := Parse([]byte(in), "x.json"); err == nil {
 			t.Errorf("input %q: expected an error", in)
+		}
+	}
+}
+
+func TestParseAcceptsByteOrderMarks(t *testing.T) {
+	plain, err := os.ReadFile("testdata/bench.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := Parse(plain, "bench.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	utf16le := []byte{0xFF, 0xFE}
+	for _, u := range utf16.Encode([]rune(string(plain))) {
+		utf16le = append(utf16le, byte(u), byte(u>>8))
+	}
+	for name, data := range map[string][]byte{
+		"utf8 bom":     append([]byte{0xEF, 0xBB, 0xBF}, plain...),
+		"utf16 le bom": utf16le,
+	} {
+		got, err := Parse(data, "bench.json")
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if len(got) != len(want) {
+			t.Errorf("%s: findings = %d, want %d", name, len(got), len(want))
 		}
 	}
 }

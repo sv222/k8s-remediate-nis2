@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/sv222/k8s-remediate-nis2/internal/finding"
+	"github.com/sv222/k8s-remediate-nis2/internal/textenc"
 )
 
 const ocsfStatusSuppressed = 3
@@ -121,6 +122,10 @@ func ParseFormat(data []byte, sourceFile, format string) ([]finding.Finding, err
 func ParseFormatStats(data []byte, sourceFile, format string) ([]finding.Finding, []UnsupportedProvider, error) {
 	if !slices.Contains(Formats, format) {
 		return nil, nil, fmt.Errorf("unknown Prowler input format %q: use one of %s", format, strings.Join(Formats, ", "))
+	}
+	data, err := textenc.Decode(data)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", sourceFile, err)
 	}
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 {
