@@ -37,13 +37,14 @@ k8s-remediate-nis2 remediate \
 ```
 
 ```text
-failed findings: 28, files written: 15 (nothing is applied), output: out
+failed findings: 32, files written: 18 (nothing is applied), output: out
 ```
 
 ```text
 out/
   kyverno/     block_hostnet.yaml  block_hostpath.yaml  block_hostpid.yaml
-               block_privileged.yaml  require_nonroot.yaml
+               block_hostport.yaml  block_privileged.yaml  require_nonroot.yaml
+               require_seccomp.yaml  restrict_capabilities.yaml
   terraform/   s3_public_access_block__acme-public-logs.tf
                s3_encryption_kms__acme-backup-dump.tf
                sg_restrict_ssh__sg-a899c3f6063affe1f.tf
@@ -84,12 +85,12 @@ and `follow-up required` mean a file was written, not that the finding is fixed:
 ```
 
 The top of `evidence.md`. It says that nothing was applied. It also lists the SHA-256 of
-each input file (of the bytes that were parsed) and of each generated file, the mapping
+each input file (of the file as it is on disk) and of each generated file, the mapping
 version, the AWS account and the open items per row.
 
 ```text
-Records read: 143 | Failed findings (FAIL): 23 | Manual WARN treated as gap: 5 | Passed: 66 | Manual or not assessed: 49 | Other status: 0 | Suppressed (muted): 0 | Duplicate records ignored: 0
-Status of the 28 rows below: code generated: 6 | follow-up required: 8 | guidance only: 2 | no mapping: 12 | skipped: 0
+Records read: 143 | Failed findings (FAIL): 23 | Manual WARN treated as gap: 9 | Passed: 66 | Manual or not assessed: 45 | Other status: 0 | Suppressed (muted): 0 | Duplicate records ignored: 0
+Status of the 32 rows below: code generated: 6 | follow-up required: 12 | guidance only: 2 | no mapping: 12 | skipped: 0
 ```
 
 ## Notice and disclaimer
@@ -136,7 +137,8 @@ Step 3 is yours: read `remediation/mapping.md` and every generated file.
 
 Flags: `--prowler FILE`, `--input-format auto|ocsf|json|asff` (default `auto`), `--kube-bench FILE`,
 `--out DIR` (default `./remediation`), `--format text|sarif|markdown` (default `text`), `--kyverno-mode audit|deny`
-(default `audit`), `--export-evidence`, `--force`. Use at least one scanner flag. The output directory
+(default `audit`), `--skip-namespaces LIST` (default `kube-system,kube-public,kube-node-lease,kyverno`),
+`--export-evidence`, `--force`. Use at least one scanner flag. The output directory
 must be empty. `--force` allows a non-empty directory and removes only the files listed
 in its `manifest.json` from the previous run, so old `.tf` files cannot be applied by
 accident. Exit code `0` means success, also when some findings have no mapping. Exit
@@ -179,10 +181,29 @@ report still works. A report with only unsupported providers is an error.
 - Kyverno policies start in `Audit` mode. Read the policy reports first, then change
   `validationActions` to `Deny`, or run the tool again with `--kyverno-mode deny`, which
   writes `Deny` into every generated policy: new pods that break them are refused.
-  The four Restricted policies (capabilities, hostPort, seccomp, read-only root
-  filesystem) break real workloads more often than the Baseline ones, so read the
-  Audit reports before you enforce them. They skip `kube-system`, `kube-public`,
-  `kube-node-lease` and `kyverno`.
+  The four newer policies (capabilities, hostPort, seccomp, read-only root
+  filesystem) break real workloads more often than the older ones, so read the
+  Audit reports before you enforce them. Capabilities and seccomp are Pod Security
+  Standards Restricted controls and hostPort is a Baseline control. A read-only root
+  filesystem is a hardening control from the CIS benchmark, not a Pod Security
+  Standards control.
+- The Kyverno policies skip `kube-system`, `kube-public`, `kube-node-lease` and
+  `kyverno`. Namespaces of a CNI, ingress controller, storage driver or certificate
+  manager often run privileged or host network pods: name them with
+  `--skip-namespaces` (the list replaces the default, so keep the default names you
+  still want; an empty value skips nothing).
+- In Deny mode a policy checks a pod when it is created and when an update changes
+  `spec`. An update that leaves the spec alone passes: a label, a finalizer, the
+  tracking finalizer of a Job, the scale of a Deployment. A workload that already
+  breaks a rule keeps running and its Job can finish, but a change to its pod spec is
+  refused, and so is `kubectl debug` on a pod that breaks a rule. The same rules apply
+  to the pod template of a Deployment, StatefulSet, DaemonSet, Job, CronJob,
+  ReplicationController and ReplicaSet. Kyverno's default resource filters skip
+  ReplicaSet objects, so a ReplicaSet is checked only after you remove
+  `[ReplicaSet,*,*]` and `[ReplicaSet/?*,*,*]` from `resourceFilters` in the
+  `kyverno` ConfigMap. The pods of a ReplicaSet are always checked, so a bad pod is
+  refused either way. Tested on a live cluster: kind with Kubernetes 1.33 and
+  Kyverno 1.19.1.
 - Review all Terraform before `terraform apply`. Risky files start with a `WARNING`.
   `s3_secure_transport` replaces the whole bucket policy and denies plain HTTP: put the
   current policy into `var.s3_existing_bucket_policies` first. `s3_acl_prohibited`
@@ -200,7 +221,8 @@ report still works. A report with only unsupported providers is an error.
 - Seven policy files also hold a second policy, `<name>-ephemeral`, for
   `pods/ephemeralcontainers` (for `kubectl debug`). It is separate because Kyverno applies
   a policy to Deployments and other pod controllers only when the policy matches `pods` and
-  nothing else. The second policy was not tested on a live cluster.
+  nothing else. On a live cluster (Kyverno 1.19.1) `kubectl debug --profile=sysadmin`
+  and `--profile=general` are refused and a hardened ephemeral container is admitted.
 - SSE-KMS breaks S3 and ELB log delivery to a bucket. List log target buckets in
   `kms_excluded_buckets`. Keys are per region (`kms_key_arns`).
 - Some checks are guidance only on purpose. EKS endpoint settings are not in your
@@ -229,10 +251,12 @@ report still works. A report with only unsupported providers is an error.
 - kube-bench JSON. IDs are mapped for the CIS, EKS, AKS, GKE, ACK, k3s, RKE, RKE2,
   OpenShift, MicroK8s and TKGI benchmarks listed in `mapping/mappings.yaml`. The kubelet,
   RBAC and Pod Security Standard entries are mapped for the managed benchmarks (`eks-*`,
-  `aks-*`, `gke-*`) only. The Restricted pod control entries (NET_RAW, added and assigned
+  `aks-*`, `gke-*`) only. The pod control entries (NET_RAW, added and assigned
   capabilities, host ports, seccomp) are mapped for every benchmark that lists the control
   in the kube-bench 0.16.0 config. No kube-bench 0.16.0 benchmark has a read-only root
   filesystem control.
+- Report files may start with a UTF-8 or UTF-16 byte order mark. Windows PowerShell 5 writes
+  UTF-16 when you redirect with `>`, for example `kube-bench run --json > bench.json`.
 - In `cis-1.12`, kube-bench reports the pod security controls as manual `WARN`, never
   `FAIL`. The tool treats a manual `WARN` of a mapped control as a gap. It also reads the
   `(Manual)` ending of the control text, because `type` can be empty.
@@ -240,8 +264,10 @@ report still works. A report with only unsupported providers is an error.
 ## Supported checks
 
 Generated from `mapping/mappings.yaml`. NIS2 letters are Article 21(2) points:
-(b) incident handling, (g) basic cyber hygiene, (h) cryptography and encryption,
-(i) access control and asset management, (j) multi-factor authentication. These are short
+(b) incident handling, (c) business continuity, (e) acquisition, development and
+maintenance, including vulnerability handling, (g) basic cyber hygiene,
+(h) cryptography and encryption, (i) access control and asset management,
+(j) multi-factor authentication. These are short
 summaries, not legal text. DORA references are in `mapping.md`.
 
 | Scanner | Check | What the fix does | NIS2 | ISO 27001:2022 | Type |
@@ -388,14 +414,21 @@ RDS instance has no real database engine.
   that break the pod security rules, scans with Prowler, runs the tool, applies the generated
   policies in Audit mode, waits until the Kyverno policy reports list every bad pod, runs the
   tool again with `--kyverno-mode deny`, applies those policies and checks that a new bad pod
-  for the privileged and the four Restricted policies is refused and a pod that follows all
-  eleven rules is admitted. It is not part of CI: the Prowler install and the scan are too
-  slow for a hosted runner.
+  for the privileged and the four newer policies is refused and a pod that follows all
+  eleven rules is admitted. It then checks, with Kyverno 1.19.1 on Kubernetes 1.33, that a
+  pod that already broke a rule can still be labelled and lose a finalizer, that a Job
+  whose pod already broke a rule completes, that every policy refuses a bad Pod,
+  Deployment, StatefulSet, DaemonSet, Job, CronJob and ReplicationController and admits a
+  good one, that ReplicaSets are skipped by the default Kyverno resource filters and
+  refused without them, and that `kubectl debug` is refused or admitted as the
+  `-ephemeral` policies say. It is not part of CI: the Prowler install and the scan are
+  too slow for a hosted runner.
 - **SARIF:** the output of the demo reports validates against the SARIF 2.1.0 JSON schema. An
   upload to GitHub code scanning was not tested.
 - **Kyverno:** `make policy-test` runs the eleven policies through the Kyverno 1.19.1 CLI
   against good and bad pods, and checks that each one fails a bad Deployment and a bad
-  CronJob. Pod controllers were checked with the CLI only, not on a real cluster.
+  CronJob. The CLI does not model updates, so the update rules are checked on a real
+  cluster by `make e2e-kubernetes`.
 - **Unit and property tests:** `make test` compares output with golden files in
   `cmd/testdata/golden`. Property tests check that no generated `.tf` contains an
   internet-wide CIDR for random resource IDs, that file names stay inside the output
@@ -418,8 +451,7 @@ Not verified:
 
 - The three IAM credential report checks against the emulator, and the CloudTrail KMS step.
 - Real AWS accounts. A green emulator run does not prove that AWS accepts every change.
-- Kyverno matching of the `pods/ephemeralcontainers` subresource on a live cluster. The
-  Kyverno CLI test loads the policies but does not model subresource requests.
+- Kyverno versions other than 1.19.1 on a live cluster.
 - Prowler Kubernetes versions other than 5.51.0. Check ids come from that version.
 - kube-bench output from a real EKS, AKS or GKE cluster. The guidance for these providers was not
   run against them.

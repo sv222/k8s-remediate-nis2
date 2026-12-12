@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unicode/utf16"
 )
 
 func read(t *testing.T, name string) []byte {
@@ -303,5 +304,37 @@ func TestParseFormatRejectsMismatchAndUnknown(t *testing.T) {
 	_, err := Parse([]byte(`[{"SchemaVersion":"2018-10-08","GeneratorId":"aws-foundational-security-best-practices/v/1.0.0/S3.8","Compliance":{"Status":"FAILED"}}]`), "hub.json")
 	if err == nil || !strings.Contains(err.Error(), "Prowler GeneratorId") {
 		t.Errorf("non-Prowler ASFF: err = %v", err)
+	}
+}
+
+func TestParseAcceptsByteOrderMarks(t *testing.T) {
+	plain := read(t, "ocsf.json")
+	want, err := Parse(plain, "ocsf.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	utf16le := []byte{0xFF, 0xFE}
+	for _, u := range utf16.Encode([]rune(string(plain))) {
+		utf16le = append(utf16le, byte(u), byte(u>>8))
+	}
+	for name, data := range map[string][]byte{
+		"utf8 bom":     append([]byte{0xEF, 0xBB, 0xBF}, plain...),
+		"utf16 le bom": utf16le,
+	} {
+		got, err := Parse(data, "ocsf.json")
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if len(got) != len(want) {
+			t.Errorf("%s: findings = %d, want %d", name, len(got), len(want))
+		}
+	}
+}
+
+func TestParseWrongLayoutStillExplains(t *testing.T) {
+	_, err := Parse([]byte("\xef\xbb\xbf{\"a\":1}"), "x.json")
+	if err == nil || !strings.Contains(err.Error(), "unsupported Prowler layout") {
+		t.Errorf("err = %v", err)
 	}
 }

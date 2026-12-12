@@ -1,5 +1,6 @@
-# NIS2/DORA remediation: require a read-only root filesystem (Pod Security Standards Restricted).
+# NIS2/DORA remediation: require a read-only root filesystem (CIS hardening control, not a Pod Security Standards control).
 # Needs Kyverno 1.17 or later.
+# Checks new pods and updates that change the pod spec, also in pod controllers. Updates of labels and finalizers pass.
 # The second policy covers kubectl debug. It is separate because a pods/ephemeralcontainers rule makes Kyverno skip Deployments and other controllers.
 # Starts in Audit mode. Review the policy reports, then change validationActions to Deny.
 # Guidance: set securityContext.readOnlyRootFilesystem: true on every container and mount emptyDir volumes on the paths the container writes to, such as tmp, logs or cache. Roll the pods after the change: kubectl rollout restart deployment NAME. Containers that break need their writable paths as volumes; do not turn the setting back off.
@@ -10,10 +11,13 @@ metadata:
   name: nis2-require-readonly-rootfs
   annotations:
     policies.kyverno.io/title: Require readOnlyRootFilesystem
-    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/category: CIS hardening (not a Pod Security Standards control)
     policies.kyverno.io/severity: medium
 spec:
   validationActions: [Audit]
+  autogen:
+    podControllers:
+      controllers: [deployments, daemonsets, statefulsets, replicasets, replicationcontrollers, jobs, cronjobs]
   evaluation:
     background:
       enabled: true
@@ -26,6 +30,8 @@ spec:
   matchConditions:
     - name: skip-system-namespaces
       expression: "!(object.metadata.namespace in ['kube-system', 'kube-public', 'kube-node-lease', 'kyverno'])"
+    - name: spec-changed
+      expression: "request.operation == 'CREATE' || object.spec != oldObject.spec"
   variables:
     - name: initContainers
       expression: "object.spec.?initContainers.orValue([])"
@@ -44,7 +50,7 @@ metadata:
   name: nis2-require-readonly-rootfs-ephemeral
   annotations:
     policies.kyverno.io/title: Require readOnlyRootFilesystem (kubectl debug)
-    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/category: CIS hardening (not a Pod Security Standards control)
     policies.kyverno.io/severity: medium
 spec:
   validationActions: [Audit]

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/sv222/k8s-remediate-nis2/internal/finding"
+	"github.com/sv222/k8s-remediate-nis2/internal/textenc"
 )
 
 type control struct {
@@ -30,6 +31,10 @@ type benchDoc struct {
 }
 
 func Parse(data []byte, sourceFile string) ([]finding.Finding, error) {
+	data, err := textenc.Decode(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", sourceFile, err)
+	}
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 {
 		return nil, fmt.Errorf("%s: empty file", sourceFile)

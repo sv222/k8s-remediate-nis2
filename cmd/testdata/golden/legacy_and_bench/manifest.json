@@ -6,35 +6,35 @@
   "files": [
     {
       "path": "kyverno/block_hostnet.yaml",
-      "sha256": "39dc55014f52e248240c38264ffec4c8aa2f79ef2879bf285e214a3e7da08007"
+      "sha256": "c0d5fc4e4eac4fc53c1d728a8d34c9ef5b7b2ec8e144f3b3a562044f3de72750"
     },
     {
       "path": "kyverno/block_hostpath.yaml",
-      "sha256": "2021e436bf44f71239aa1b70ebbcaa024b0ef20c7db15c41e43c17b525b7e9e8"
+      "sha256": "922e5dae655d895710aaa4b2704a7b520a84d9ad0d37fdcd43bfeb7bcae1349c"
     },
     {
       "path": "kyverno/block_hostpid.yaml",
-      "sha256": "778501f77c3bac87684313004a8d699a301ac88e3b9e655ee62a1ebdf71d040b"
+      "sha256": "6f836f8d6df8b5620e7c64b8b20ced2a3bf92c8a0bcf3160b3d92dca747f5312"
     },
     {
       "path": "kyverno/block_hostport.yaml",
-      "sha256": "85f23af1f6b879332f156158794679d1780e4aa69d44298bb0ab0119c373d3a1"
+      "sha256": "828b99124a0af8dd1ee21a99d265ba3f685a7b6b04c2f62292b0c7cad5cc22c8"
     },
     {
       "path": "kyverno/block_privileged.yaml",
-      "sha256": "c9284598d1f5bfaa3bc73e4f55e13a916556b80889fa495fd51556ce5802c059"
+      "sha256": "0fbe0fcfe03dcbf23dfca33155af03a29dc8d2bcc375233e280a417f706db335"
     },
     {
       "path": "kyverno/require_nonroot.yaml",
-      "sha256": "5acd0a053a3da6cc5f46477fd6067a2985f737cf19ec7d822892e8f790ee3a96"
+      "sha256": "5cbb01d5dbd23a61b1480280a278e7dc8bf52b3ff86be96651c8dda3a0ff51d7"
     },
     {
       "path": "kyverno/require_seccomp.yaml",
-      "sha256": "2d2b69948597d6f3d65755f9dc59421e1120db129bc79f06da16be6154418fd5"
+      "sha256": "517521ac334722be279567dea4910c023c58b0f9321af0439feb4fb78305bb77"
     },
     {
       "path": "kyverno/restrict_capabilities.yaml",
-      "sha256": "fb951cd1364c4e2693a35882d986daef6bd0d95c84b707b28723997cc10af945"
+      "sha256": "f055d8e4e9165ecec2d574b78a5309ca6bc7732f58ed4124546f4e6b8595b292"
     },
     {
       "path": "terraform/ebs_default_encryption__000000000000_us-east-1.tf",

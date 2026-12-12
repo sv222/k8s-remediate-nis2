@@ -1,5 +1,6 @@
 # NIS2/DORA remediation: disallow containers with allowPrivilegeEscalation: true (CIS Kubernetes pod security).
 # Needs Kyverno 1.17 or later.
+# Checks new pods and updates that change the pod spec, also in pod controllers. Updates of labels and finalizers pass.
 # The second policy covers kubectl debug. It is separate because a pods/ephemeralcontainers rule makes Kyverno skip Deployments and other controllers.
 # Starts in Audit mode. Review the policy reports, then change validationActions to Deny.
 # Generated for: nis2demo/bad-privesc
@@ -13,6 +14,9 @@ metadata:
     policies.kyverno.io/severity: medium
 spec:
   validationActions: [Audit]
+  autogen:
+    podControllers:
+      controllers: [deployments, daemonsets, statefulsets, replicasets, replicationcontrollers, jobs, cronjobs]
   evaluation:
     background:
       enabled: true
@@ -25,6 +29,8 @@ spec:
   matchConditions:
     - name: skip-system-namespaces
       expression: "!(object.metadata.namespace in ['kube-system', 'kube-public', 'kube-node-lease', 'kyverno'])"
+    - name: spec-changed
+      expression: "request.operation == 'CREATE' || object.spec != oldObject.spec"
   variables:
     - name: initContainers
       expression: "object.spec.?initContainers.orValue([])"

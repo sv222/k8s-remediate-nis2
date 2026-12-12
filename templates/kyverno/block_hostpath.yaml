@@ -1,5 +1,6 @@
 # NIS2/DORA remediation: disallow hostPath volumes (CIS Kubernetes pod security).
 # Needs Kyverno 1.17 or later. Starts in Audit mode. Review the policy reports, then change validationActions to Deny.
+# Checks new pods and updates that change the pod spec, also in pod controllers. Updates of labels and finalizers pass.
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
 metadata:
@@ -10,6 +11,9 @@ metadata:
     policies.kyverno.io/severity: medium
 spec:
   validationActions: [Audit]
+  autogen:
+    podControllers:
+      controllers: [deployments, daemonsets, statefulsets, replicasets, replicationcontrollers, jobs, cronjobs]
   evaluation:
     background:
       enabled: true
@@ -22,6 +26,8 @@ spec:
   matchConditions:
     - name: skip-system-namespaces
       expression: "!(object.metadata.namespace in ['kube-system', 'kube-public', 'kube-node-lease', 'kyverno'])"
+    - name: spec-changed
+      expression: "request.operation == 'CREATE' || object.spec != oldObject.spec"
   variables:
     - name: volumes
       expression: "object.spec.?volumes.orValue([])"
