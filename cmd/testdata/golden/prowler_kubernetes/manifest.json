@@ -6,43 +6,43 @@
   "files": [
     {
       "path": "kyverno/block_hostipc.yaml",
-      "sha256": "88c25fb2bdbd91ea924190f45154999acd1c37354fb92043f87dd586a99fca3b"
+      "sha256": "60cf59308444a64d91c5cf41cc92c49a57f1e7c4500a7596611a36539e881532"
     },
     {
       "path": "kyverno/block_hostnet.yaml",
-      "sha256": "30bf0fedd8c7eb2c12a1db4e3032796268c820b2060d2eb7c1ed827ae4781a2e"
+      "sha256": "5f806e2db990f446b08b074ae670d843b316bc777dd0edb2bfe2b400d869fdaa"
     },
     {
       "path": "kyverno/block_hostpath.yaml",
-      "sha256": "b63326a365ef0e1a0d91e0f8ae97054b6ad483298c107b7861bbb27070ba66e9"
+      "sha256": "525b49bf64beacf570e2bcc92ebabbe182168c536c1242fbbab5427022acc2bb"
     },
     {
       "path": "kyverno/block_hostpid.yaml",
-      "sha256": "c017ae76674149f5104a02839c5c2aee239ad1d5b87f68e9234733b4675e2479"
+      "sha256": "3cd15a651c0ddf4673203c9ecc45cfaedfd16bcf0074ad596bd4700cbc244b9f"
     },
     {
       "path": "kyverno/block_privilege_escalation.yaml",
-      "sha256": "8c07c87e2cafb30fd65d3cb60d3fe04eaed602b4a9deed8821253c60deea8835"
+      "sha256": "3543f51766fad236a91f1ac9b0e56cdb73588a3bae4b1507781c1744ef6468e4"
     },
     {
       "path": "kyverno/block_privileged.yaml",
-      "sha256": "38c86bf6a2e8e82b0c9a6b74c1e8d96faf4e188f2fbba063a44bafc06d083566"
+      "sha256": "b0903422cd79185cc76627aa58fafc99cf2e6167ca46afdea384c42c36e5a7b5"
     },
     {
       "path": "kyverno/require_nonroot.yaml",
-      "sha256": "2267393d068029368f1c726384e6e698f315b58903f153f44c4f97628cd05afe"
+      "sha256": "ae6ae65535e7d79f39e680824059dcef9d5a1f8a874beeb3d67b9f868190b169"
     },
     {
       "path": "kyverno/require_readonly_rootfs.yaml",
-      "sha256": "a003c420e062d1292b8f83223d8a54ce516af3ec2df80aab0d794219b0445075"
+      "sha256": "7dd8a1e1c36549ae12825fda2216adb114494758c1862d56662a39fbe0e71a6b"
     },
     {
       "path": "kyverno/require_seccomp.yaml",
-      "sha256": "5d6b6ca6245f0a0a71ae0dd2a964a34ab64f49e23aaf79c9302735d1449f9cdd"
+      "sha256": "7dc823af6de434170ac6e43de8b2bc3440053cacc257518019d6ce10d237b8d8"
     },
     {
       "path": "kyverno/restrict_capabilities.yaml",
-      "sha256": "c61662d41c2e300db3865a05f9ffc00b8bd3f85202f909964e37b8c743f2d985"
+      "sha256": "ee3ef5d26add5aeaca80ee4c8d715e7175ceefb04ea60b90e94af61c0822a1a7"
     },
     {
       "path": "mapping.md",

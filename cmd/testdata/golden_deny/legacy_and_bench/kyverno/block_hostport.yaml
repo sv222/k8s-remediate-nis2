@@ -1,5 +1,6 @@
-# NIS2/DORA remediation: disallow hostPort declarations (Pod Security Standards Restricted).
+# NIS2/DORA remediation: disallow hostPort declarations (Pod Security Standards Baseline).
 # Needs Kyverno 1.17 or later.
+# Checks new pods and updates that change the pod spec, also in pod controllers. Updates of labels and finalizers pass.
 # The second policy covers kubectl debug. It is separate because a pods/ephemeralcontainers rule makes Kyverno skip Deployments and other controllers.
 # Starts in Deny mode. New pods that break the policy are refused.
 # Guidance: publish services through a Service object or an ingress instead of ports on the host. A hostPort also pins the pod to a node with a free port, so it can break scheduling.
@@ -9,10 +10,13 @@ metadata:
   name: nis2-block-hostport
   annotations:
     policies.kyverno.io/title: Disallow hostPort
-    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/category: Pod Security Standards (Baseline)
     policies.kyverno.io/severity: medium
 spec:
   validationActions: [Deny]
+  autogen:
+    podControllers:
+      controllers: [deployments, daemonsets, statefulsets, replicasets, replicationcontrollers, jobs, cronjobs]
   evaluation:
     background:
       enabled: true
@@ -25,6 +29,8 @@ spec:
   matchConditions:
     - name: skip-system-namespaces
       expression: "!(object.metadata.namespace in ['kube-system', 'kube-public', 'kube-node-lease', 'kyverno'])"
+    - name: spec-changed
+      expression: "request.operation == 'CREATE' || object.spec != oldObject.spec"
   variables:
     - name: initContainers
       expression: "object.spec.?initContainers.orValue([])"
@@ -43,7 +49,7 @@ metadata:
   name: nis2-block-hostport-ephemeral
   annotations:
     policies.kyverno.io/title: Disallow hostPort (kubectl debug)
-    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/category: Pod Security Standards (Baseline)
     policies.kyverno.io/severity: medium
 spec:
   validationActions: [Deny]

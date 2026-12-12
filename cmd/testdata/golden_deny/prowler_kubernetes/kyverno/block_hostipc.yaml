@@ -1,5 +1,6 @@
 # NIS2/DORA remediation: disallow hostIPC pods (CIS Kubernetes pod security).
 # Needs Kyverno 1.17 or later. Starts in Deny mode. New pods that break the policy are refused.
+# Checks new pods and updates that change the pod spec, also in pod controllers. Updates of labels and finalizers pass.
 # Generated for: nis2demo/bad-hostipc
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
@@ -11,6 +12,9 @@ metadata:
     policies.kyverno.io/severity: medium
 spec:
   validationActions: [Deny]
+  autogen:
+    podControllers:
+      controllers: [deployments, daemonsets, statefulsets, replicasets, replicationcontrollers, jobs, cronjobs]
   evaluation:
     background:
       enabled: true
@@ -23,6 +27,8 @@ spec:
   matchConditions:
     - name: skip-system-namespaces
       expression: "!(object.metadata.namespace in ['kube-system', 'kube-public', 'kube-node-lease', 'kyverno'])"
+    - name: spec-changed
+      expression: "request.operation == 'CREATE' || object.spec != oldObject.spec"
   validations:
     - expression: "object.spec.?hostIPC.orValue(false) == false"
       message: "hostIPC pods are prohibited"

@@ -6,8 +6,10 @@
 # report, applies the generated policies in Audit mode, checks that the Kyverno
 # policy reports list the bad pods, runs the tool again with --kyverno-mode deny,
 # applies those policies and checks that a new bad pod for every policy is
-# refused and a pod that follows all the rules is admitted. The cluster is
-# deleted at the end.
+# refused and a pod that follows all the rules is admitted. It then checks the
+# Deny policies on the pods and on every pod controller, that a pod and a Job
+# that broke the rules before the switch can still be labelled, lose a finalizer
+# and finish, and that kubectl debug is checked. The cluster is deleted at the end.
 #
 # Needs docker, kind, kubectl and python3. Prowler runs in a venv under the
 # work directory, never global. Set E2E_KEEP=1 to keep the work directory.
@@ -200,6 +202,19 @@ spec:
   containers:
     - name: c
       image: nginx:alpine
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-held
+  namespace: nis2demo
+  finalizers: ["nis2.example/hold"]
+spec:
+  containers:
+    - name: c
+      image: nginx:alpine
+      securityContext:
+        privileged: true
 EOF
 kubectl apply -f "$WORK/badpods.yaml"
 kubectl -n nis2demo wait --for=condition=Ready pods --all --timeout=240s
@@ -253,6 +268,27 @@ if missing:
     sys.exit("policy reports do not list the failing pods: " + ", ".join(missing))
 print("policy reports list all %d bad pods" % len(bad))
 PY
+
+log "start a Job whose pod breaks the privileged rule, before the Deny switch"
+cat > "$WORK/bad-job.yaml" <<'EOF'
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bad-job
+  namespace: nis2demo
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: c
+          image: busybox:1.36
+          command: ["sleep", "90"]
+          securityContext:
+            privileged: true
+EOF
+kubectl apply -f "$WORK/bad-job.yaml"
+kubectl -n nis2demo wait --for=condition=Ready pod -l job-name=bad-job --timeout=120s
 
 log "generate the policies with --kyverno-mode deny, apply them and check new bad pods are refused"
 "$WORK/bin/k8s-remediate-nis2" remediate --prowler "$WORK/scan/scan.ocsf.json" --kube-bench "$WORK/bench.json" --out "$WORK/rem-deny" --kyverno-mode deny 2>"$WORK/deny.log"
@@ -369,6 +405,12 @@ spec:
         readOnlyRootFilesystem: true
 EOF
 
+deadline=$((SECONDS + 120))
+until ! kubectl apply --dry-run=server -f "$WORK/bad-extra-privileged.yaml" >/dev/null 2>&1; do
+  [ "$SECONDS" -lt "$deadline" ] || die "the Deny policies are not active after 120 s"
+  sleep 3
+done
+
 for f in "$WORK"/bad-extra-*.yaml; do
   name=$(basename "$f")
   if kubectl apply --dry-run=server -f "$f" >/dev/null 2>&1; then
@@ -379,5 +421,67 @@ done
 kubectl apply -f "$WORK/good-pod.yaml" >/dev/null
 echo "good pod admitted, as expected"
 kubectl -n nis2demo delete pod good-pod --ignore-not-found >/dev/null
+
+log "Deny mode does not block updates that leave the pod spec alone"
+[ -z "$(kubectl -n nis2demo get job bad-job -o jsonpath='{.status.succeeded}')" ] \
+  || die "the Job finished before the Deny policies were active: run the script again"
+kubectl -n nis2demo label pod bad-privileged checked=yes >/dev/null
+echo "a pod that already breaks the rules can still be labelled"
+kubectl -n nis2demo patch pod bad-held --type=merge -p '{"metadata":{"finalizers":null}}' >/dev/null
+echo "a finalizer of a pod that already breaks the rules can still be removed"
+kubectl -n nis2demo wait --for=condition=complete job/bad-job --timeout=240s >/dev/null
+echo "the Job whose pod already breaks the rules completed"
+
+log "Deny mode checks Pod, Deployment, StatefulSet, DaemonSet, Job, CronJob and ReplicationController"
+python3 "$ROOT/scripts/e2e/kyverno_matrix.py" nis2demo
+
+log "ReplicaSet objects are skipped by the default Kyverno resource filters, and checked without them"
+if python3 "$ROOT/scripts/e2e/kyverno_matrix.py" nis2demo ReplicaSet >/dev/null 2>&1; then
+  die "a ReplicaSet that breaks the rules was refused with the default Kyverno resource filters"
+fi
+echo "ReplicaSets that break the rules are admitted with the default resource filters, as documented"
+filters=$(kubectl -n kyverno get configmap kyverno -o jsonpath='{.data.resourceFilters}')
+python3 - "$filters" <<'PY'
+import json, subprocess, sys
+filters = sys.argv[1].replace("[ReplicaSet,*,*] ", "").replace("[ReplicaSet/?*,*,*] ", "")
+patch = json.dumps({"data": {"resourceFilters": filters}})
+subprocess.run(["kubectl", "-n", "kyverno", "patch", "configmap", "kyverno", "--type=merge", "-p", patch], check=True)
+PY
+sleep 40
+python3 "$ROOT/scripts/e2e/kyverno_matrix.py" nis2demo ReplicaSet
+
+log "kubectl debug is checked by the -ephemeral policies"
+cat > "$WORK/debug-pod.yaml" <<'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: debug-target
+  namespace: nis2demo
+spec:
+  containers:
+    - name: c
+      image: busybox:1.36
+      command: ["sleep", "3600"]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        allowPrivilegeEscalation: false
+        seccompProfile:
+          type: RuntimeDefault
+        capabilities:
+          drop: [ALL]
+        readOnlyRootFilesystem: true
+EOF
+echo '{"securityContext":{"readOnlyRootFilesystem":true,"runAsUser":1000}}' > "$WORK/debug-custom.json"
+kubectl apply -f "$WORK/debug-pod.yaml" >/dev/null
+kubectl -n nis2demo wait --for=condition=Ready pod/debug-target --timeout=120s >/dev/null
+for profile in sysadmin general; do
+  if kubectl -n nis2demo debug debug-target --image=busybox:1.36 --profile="$profile" -c "dbg-$profile" --attach=false -- sleep 30 >/dev/null 2>&1; then
+    die "kubectl debug --profile=$profile was admitted while the policies are in Deny mode"
+  fi
+  echo "kubectl debug --profile=$profile refused, as expected"
+done
+kubectl -n nis2demo debug debug-target --image=busybox:1.36 --profile=restricted --custom="$WORK/debug-custom.json" -c dbg-hardened --attach=false -- sleep 30 >/dev/null
+echo "a hardened ephemeral container admitted, as expected"
 
 log "done"

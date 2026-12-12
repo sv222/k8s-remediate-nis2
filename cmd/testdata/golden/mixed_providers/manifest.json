@@ -6,15 +6,15 @@
   "files": [
     {
       "path": "kyverno/block_hostnet.yaml",
-      "sha256": "2d8663874d0c692f825cfefc38ec9b90734c5df98dc432a5cdb86d540fe6a9dc"
+      "sha256": "5f94b9f8dd0e4a81f2752341ba3d67e18f94fda052a46c6c73ac1b568191e9da"
     },
     {
       "path": "kyverno/block_hostpath.yaml",
-      "sha256": "16fb8676a4b35438dc99b3b14c8486e6b6b4356b7dd12943635a228979d4ea40"
+      "sha256": "19dfc8026ca2978a631a6cc6513e96b84c077c916f39023464f5de70a4c75a3e"
     },
     {
       "path": "kyverno/block_privileged.yaml",
-      "sha256": "7fc26954a589f82fc9459bcd146958c5db44979a0c155d4f47a5288d0b7b7116"
+      "sha256": "f798d3cdb6dc35839d3ba98ebb3f83b00db6c4dcfa718a5f0d1ffd1f73c4cc2e"
     },
     {
       "path": "terraform/ebs_default_encryption__000000000000_us-east-1.tf",

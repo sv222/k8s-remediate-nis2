@@ -781,3 +781,94 @@ func TestDenyModeRewritesOnlyKyvernoPolicies(t *testing.T) {
 		}
 	}
 }
+
+func kyvernoPolicies(t *testing.T) map[string][]map[string]any {
+	t.Helper()
+	out := map[string][]map[string]any{}
+	err := fs.WalkDir(mapping.TemplatesFS, "templates/kyverno", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		raw, err := mapping.TemplatesFS.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		for _, part := range strings.Split(string(raw), "\n---\n") {
+			var doc map[string]any
+			if err := yaml.Unmarshal([]byte(part), &doc); err != nil {
+				return err
+			}
+			out[p] = append(out[p], doc)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func policyResources(spec map[string]any) []string {
+	var resources []string
+	for _, rule := range spec["matchConstraints"].(map[string]any)["resourceRules"].([]any) {
+		for _, r := range rule.(map[string]any)["resources"].([]any) {
+			resources = append(resources, r.(string))
+		}
+	}
+	return resources
+}
+
+func TestPodPoliciesCheckOnlyCreateAndSpecChange(t *testing.T) {
+	wantControllers := []string{"deployments", "daemonsets", "statefulsets", "replicasets", "replicationcontrollers", "jobs", "cronjobs"}
+	const wantExpr = "request.operation == 'CREATE' || object.spec != oldObject.spec"
+	checked := 0
+	for p, docs := range kyvernoPolicies(t) {
+		for _, doc := range docs {
+			spec := doc["spec"].(map[string]any)
+			name := doc["metadata"].(map[string]any)["name"].(string)
+			resources := policyResources(spec)
+			if slices.Contains(resources, "pods/ephemeralcontainers") {
+				if _, ok := spec["autogen"]; ok {
+					t.Errorf("%s %s: the kubectl debug policy must not set autogen", p, name)
+				}
+				continue
+			}
+			checked++
+			found := false
+			for _, c := range spec["matchConditions"].([]any) {
+				if c.(map[string]any)["expression"] == wantExpr {
+					found = true
+				}
+			}
+			if !found {
+				t.Errorf("%s %s: no matchCondition %q, so Deny blocks label and finalizer updates of existing pods", p, name, wantExpr)
+			}
+			autogen, _ := spec["autogen"].(map[string]any)
+			var got []string
+			if pc, ok := autogen["podControllers"].(map[string]any); ok {
+				for _, c := range pc["controllers"].([]any) {
+					got = append(got, c.(string))
+				}
+			}
+			if !slices.Equal(got, wantControllers) {
+				t.Errorf("%s %s: autogen controllers = %v, want %v", p, name, got, wantControllers)
+			}
+		}
+	}
+	if checked != 11 {
+		t.Errorf("checked %d pod policies, want 11", checked)
+	}
+}
+
+func TestPSSCategoryLabels(t *testing.T) {
+	docs := kyvernoPolicies(t)
+	cat := func(p string) string {
+		return docs[p][0]["metadata"].(map[string]any)["annotations"].(map[string]any)["policies.kyverno.io/category"].(string)
+	}
+	if got := cat("templates/kyverno/block_hostport.yaml"); got != "Pod Security Standards (Baseline)" {
+		t.Errorf("hostPort category = %q, want Baseline", got)
+	}
+	if got := cat("templates/kyverno/require_readonly_rootfs.yaml"); strings.Contains(got, "Pod Security Standards (") {
+		t.Errorf("read-only root filesystem is not a Pod Security Standards control: %q", got)
+	}
+}
