@@ -7,6 +7,19 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/e2e-kubebench.sh` (`make e2e-kubebench`) tests the quickstart with a real kube-bench
+  Job on a kind cluster: Audit apply, the `--kyverno-mode deny --force` upgrade, and the
+  `kubectl delete` removal.
+- A test builds the binary and runs the exit codes, the default `./remediation` directory and
+  the `--force` upgrade.
+
+### Changed
+
+- The README Quickstart states the Kyverno 1.17 requirement and how to remove the policies.
+- `scripts/e2e-kubernetes.sh` passes `KUBECONFIG` to Prowler, which ignores the variable.
+
 ## [0.8.0] - 2026-12-12
 
 ### Added

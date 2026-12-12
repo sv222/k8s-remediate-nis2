@@ -65,3 +65,19 @@ func TestReadmeDemoMatchesARealRun(t *testing.T) {
 		}
 	}
 }
+
+func TestReadmeStatesTheKyvernoRequirement(t *testing.T) {
+	readme, err := os.ReadFile("../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(readme)
+	quick := text[strings.Index(text, "## Quickstart"):]
+	quick = quick[:strings.Index(quick, "### Safety rules")]
+	if !strings.Contains(quick, "Kyverno 1.17 or later") {
+		t.Error("the Quickstart does not say that the policies need Kyverno 1.17 or later")
+	}
+	if !strings.Contains(quick, "remediation/kyverno/") || !strings.Contains(quick, "kubectl delete -f") {
+		t.Error("the Quickstart does not say how to remove the policies")
+	}
+}

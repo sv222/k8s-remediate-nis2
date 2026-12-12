@@ -135,6 +135,9 @@ terraform plan                              # 5. plan, then apply what you under
 
 Step 3 is yours: read `remediation/mapping.md` and every generated file.
 
+The Kyverno files are `ValidatingPolicy` objects (`policies.kyverno.io/v1`). They need Kyverno 1.17 or later in the cluster.
+Kyverno 1.16 and older do not serve that API version. To remove the policies again, run `kubectl delete -f remediation/kyverno/`.
+
 Flags: `--prowler FILE`, `--input-format auto|ocsf|json|asff` (default `auto`), `--kube-bench FILE`,
 `--out DIR` (default `./remediation`), `--format text|sarif|markdown` (default `text`), `--kyverno-mode audit|deny`
 (default `audit`), `--skip-namespaces LIST` (default `kube-system,kube-public,kube-node-lease,kyverno`),
@@ -423,6 +426,13 @@ RDS instance has no real database engine.
   refused without them, and that `kubectl debug` is refused or admitted as the
   `-ephemeral` policies say. It is not part of CI: the Prowler install and the scan are
   too slow for a hosted runner.
+- **kube-bench quickstart end to end:** `make e2e-kubebench` (`scripts/e2e-kubebench.sh`) runs on a
+  machine with docker, kind and kubectl. It runs kube-bench 0.16.0 with `--json` as a Job on a
+  kind cluster with Kyverno 1.19.1, runs the quickstart on the Job log, applies the policies in
+  Audit mode (a privileged pod is admitted), runs the tool again with `--kyverno-mode deny --force`
+  on the same directory, applies them (the pod is refused, the same pod in `kube-system` is
+  admitted), then runs `kubectl delete -f remediation/kyverno/` and checks that the pod is admitted
+  again. It is not part of CI.
 - **SARIF:** the output of the demo reports validates against the SARIF 2.1.0 JSON schema. An
   upload to GitHub code scanning was not tested.
 - **Kyverno:** `make policy-test` runs the eleven policies through the Kyverno 1.19.1 CLI
