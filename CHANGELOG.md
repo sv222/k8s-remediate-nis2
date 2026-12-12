@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-12
+
 ### Added
 
 - `scripts/e2e-kubebench.sh` (`make e2e-kubebench`) tests the quickstart with a real kube-bench
@@ -233,7 +235,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Terraform templates for S3 public access block, S3 encryption and security group ingress.
 - `mapping.md` summary and `evidence.md` report with input SHA-256 hashes.
 
-[Unreleased]: https://github.com/sv222/k8s-remediate-nis2/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/sv222/k8s-remediate-nis2/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/sv222/k8s-remediate-nis2/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/sv222/k8s-remediate-nis2/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/sv222/k8s-remediate-nis2/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/sv222/k8s-remediate-nis2/compare/v0.5.0...v0.6.0

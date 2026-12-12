@@ -476,7 +476,7 @@ builds the files on a GitHub-hosted runner and signs `checksums.txt` with the id
 Releases v0.1.0 and v0.2.0 have no signature or SBOM.
 
 ```sh
-VERSION=0.8.0
+VERSION=0.8.1
 ARCHIVE=k8s-remediate-nis2_${VERSION}_linux_amd64.tar.gz
 BASE=https://github.com/sv222/k8s-remediate-nis2/releases/download/v${VERSION}
 curl -fsSLO "$BASE/$ARCHIVE" -O "$BASE/checksums.txt" -O "$BASE/checksums.txt.sigstore.json" -O "$BASE/$ARCHIVE.sbom.json"
