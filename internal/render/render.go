@@ -45,6 +45,7 @@ const (
 	auditCommentLine = "Starts in Audit mode. Review the policy reports, then change validationActions to Deny."
 	denyCommentLine  = "Starts in Deny mode. New pods that break the policy are refused."
 	skipListPrefix   = "in ["
+	maxHeaderNames   = 20
 	maxNamespaceLen  = 63
 )
 
@@ -255,7 +256,7 @@ func execute(rel string, data any, opts Options) (string, error) {
 	}
 	content := buf.String()
 	if sd, ok := data.(sharedData); ok && len(sd.Resources) > 0 {
-		content = injectHeaderLine(content, "# Generated for: "+strings.Join(sd.Resources, ", "))
+		content = injectHeaderLine(content, "# Generated for: "+headerNames(sd.Resources))
 	}
 	if strings.HasPrefix(rel, "kyverno/") {
 		if opts.Mode == ModeDeny {
@@ -267,6 +268,13 @@ func execute(rel string, data any, opts Options) (string, error) {
 		}
 	}
 	return content, nil
+}
+
+func headerNames(names []string) string {
+	if len(names) <= maxHeaderNames {
+		return strings.Join(names, ", ")
+	}
+	return fmt.Sprintf("%s, and %d more (see mapping.md)", strings.Join(names[:maxHeaderNames], ", "), len(names)-maxHeaderNames)
 }
 
 // injectHeaderLine adds one header comment line after the comment block at the

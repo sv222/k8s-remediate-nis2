@@ -2,6 +2,7 @@ package render
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/netip"
 	"regexp"
@@ -926,5 +927,35 @@ func TestSkipNamespacesRejectsBadNames(t *testing.T) {
 		if err := ValidateNamespaces([]string{good}); err != nil {
 			t.Errorf("%q rejected: %v", good, err)
 		}
+	}
+}
+
+func TestPolicyHeaderIsCapped(t *testing.T) {
+	set := NewSet()
+	for i := 0; i < 50; i++ {
+		files, err := Render(sharedEntry(), finding.Finding{ResourceID: fmt.Sprintf("ns/Pod/pod-%03d", i)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		set.Add(files)
+	}
+	content := setFiles(t, set)[0].Content
+	var header string
+	for _, l := range strings.Split(content, "\n") {
+		if strings.HasPrefix(l, "# Generated for: ") {
+			header = l
+		}
+	}
+	if header == "" {
+		t.Fatalf("no header:\n%s", content)
+	}
+	if !strings.HasSuffix(header, ", and 30 more (see mapping.md)") {
+		t.Errorf("header = %q", header)
+	}
+	if strings.Count(header, "ns/pod-") != 20 {
+		t.Errorf("header lists %d names, want 20: %q", strings.Count(header, "ns/pod-"), header)
+	}
+	if len(header) > 1000 {
+		t.Errorf("header is %d bytes", len(header))
 	}
 }
