@@ -466,15 +466,15 @@ func TestAllTemplatesParseAndExecute(t *testing.T) {
 		}
 		rel := strings.TrimPrefix(p, "templates/")
 		if strings.HasPrefix(rel, "kyverno/") {
-			if _, err := execute(rel, sharedData{Resources: []string{"ns/pod"}}, ModeAudit); err != nil {
+			if _, err := execute(rel, sharedData{Resources: []string{"ns/pod"}}, Options{Mode: ModeAudit}); err != nil {
 				t.Errorf("%s: %v", p, err)
 			}
-			if _, err := execute(rel, sharedData{}, ModeAudit); err != nil {
+			if _, err := execute(rel, sharedData{}, Options{Mode: ModeAudit}); err != nil {
 				t.Errorf("%s: %v", p, err)
 			}
 			return nil
 		}
-		if _, err := execute(rel, resourceData{ResourceID: "x", SanitizedResourceID: "x", Title: "t", Articles: []string{"a"}}, ModeAudit); err != nil {
+		if _, err := execute(rel, resourceData{ResourceID: "x", SanitizedResourceID: "x", Title: "t", Articles: []string{"a"}}, Options{Mode: ModeAudit}); err != nil {
 			t.Errorf("%s: %v", p, err)
 		}
 		return nil
@@ -870,5 +870,61 @@ func TestPSSCategoryLabels(t *testing.T) {
 	}
 	if got := cat("templates/kyverno/require_readonly_rootfs.yaml"); strings.Contains(got, "Pod Security Standards (") {
 		t.Errorf("read-only root filesystem is not a Pod Security Standards control: %q", got)
+	}
+}
+
+func sharedEntry() mapping.Entry {
+	return mapping.Entry{
+		Scanner: "prowler", Provider: "kubernetes", Title: "x", Articles: []string{"a"},
+		SharedTemplates: []string{"kyverno/block_privileged.yaml"},
+	}
+}
+
+func TestSkipNamespacesDefaultAndCustom(t *testing.T) {
+	def, err := Render(sharedEntry(), finding.Finding{ResourceID: "ns/Pod/p"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(def[0].Content, "in ['kube-system', 'kube-public', 'kube-node-lease', 'kyverno']") {
+		t.Errorf("default skip list changed:\n%s", def[0].Content)
+	}
+	set := NewSet()
+	opts := Options{Mode: ModeAudit, SkipNamespaces: []string{"kube-system", "cert-manager", "ingress-nginx"}}
+	for _, id := range []string{"ns/Pod/p", "ns/Pod/q"} {
+		files, err := RenderWith(sharedEntry(), finding.Finding{ResourceID: id}, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		set.Add(files)
+	}
+	got := setFiles(t, set)[0].Content
+	if strings.Count(got, "in ['kube-system', 'cert-manager', 'ingress-nginx']") != 2 {
+		t.Errorf("custom skip list not in both policies:\n%s", got)
+	}
+	if strings.Contains(got, "kube-node-lease") {
+		t.Errorf("default list left behind:\n%s", got)
+	}
+}
+
+func TestSkipNamespacesEmptyListSkipsNothing(t *testing.T) {
+	files, err := RenderWith(sharedEntry(), finding.Finding{ResourceID: "ns/Pod/p"}, Options{Mode: ModeAudit, SkipNamespaces: []string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(files[0].Content, "!(object.metadata.namespace in [])") {
+		t.Errorf("empty skip list not rendered:\n%s", files[0].Content)
+	}
+}
+
+func TestSkipNamespacesRejectsBadNames(t *testing.T) {
+	for _, bad := range []string{"", "Bad", "a b", "a'] || true || ['b", "-x", "x-", "a/b", strings.Repeat("a", 64)} {
+		if err := ValidateNamespaces([]string{bad}); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	for _, good := range []string{"kube-system", "a", "a1-b2", strings.Repeat("a", 63)} {
+		if err := ValidateNamespaces([]string{good}); err != nil {
+			t.Errorf("%q rejected: %v", good, err)
+		}
 	}
 }

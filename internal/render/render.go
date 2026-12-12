@@ -44,14 +44,45 @@ const (
 	denyActionsLine  = "validationActions: [Deny]"
 	auditCommentLine = "Starts in Audit mode. Review the policy reports, then change validationActions to Deny."
 	denyCommentLine  = "Starts in Deny mode. New pods that break the policy are refused."
+	skipListPrefix   = "in ["
+	maxNamespaceLen  = 63
 )
+
+var DefaultSkipNamespaces = []string{"kube-system", "kube-public", "kube-node-lease", "kyverno"}
+
+var (
+	namespaceRe  = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
+	defaultSkipE = skipListPrefix + quoteList(DefaultSkipNamespaces) + "]"
+)
+
+type Options struct {
+	Mode           Mode
+	SkipNamespaces []string
+}
+
+func quoteList(items []string) string {
+	q := make([]string, len(items))
+	for i, it := range items {
+		q[i] = "'" + it + "'"
+	}
+	return strings.Join(q, ", ")
+}
+
+func ValidateNamespaces(names []string) error {
+	for _, n := range names {
+		if len(n) > maxNamespaceLen || !namespaceRe.MatchString(n) {
+			return fmt.Errorf("invalid namespace name %q: use lower-case letters, digits and -, at most %d characters", n, maxNamespaceLen)
+		}
+	}
+	return nil
+}
 
 type RenderedFile struct {
 	RelPath string
 	Content string
 	tpl     string
 	data    any
-	mode    Mode
+	opts    Options
 }
 
 type resourceData struct {
@@ -127,6 +158,16 @@ func Render(e mapping.Entry, f finding.Finding) ([]RenderedFile, error) {
 }
 
 func RenderMode(e mapping.Entry, f finding.Finding, mode Mode) ([]RenderedFile, error) {
+	return RenderWith(e, f, Options{Mode: mode, SkipNamespaces: DefaultSkipNamespaces})
+}
+
+func RenderWith(e mapping.Entry, f finding.Finding, opts Options) ([]RenderedFile, error) {
+	if opts.Mode == "" {
+		opts.Mode = ModeAudit
+	}
+	if err := ValidateNamespaces(opts.SkipNamespaces); err != nil {
+		return nil, err
+	}
 	var out []RenderedFile
 	if len(e.Templates) > 0 {
 		if err := ValidateResourceID(f.ResourceID); err != nil {
@@ -150,20 +191,20 @@ func RenderMode(e mapping.Entry, f finding.Finding, mode Mode) ([]RenderedFile, 
 		}
 		data.SanitizedResourceID = SanitizeResourceID(id)
 		for _, rel := range e.Templates {
-			content, err := execute(rel, data, mode)
+			content, err := execute(rel, data, opts)
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, RenderedFile{RelPath: ResourcePath(rel, id), Content: content, tpl: rel, data: data, mode: mode})
+			out = append(out, RenderedFile{RelPath: ResourcePath(rel, id), Content: content, tpl: rel, data: data, opts: opts})
 		}
 	}
 	for _, rel := range e.SharedTemplates {
 		sd := sharedDataFor(e, f)
-		content, err := execute(rel, sd, mode)
+		content, err := execute(rel, sd, opts)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, RenderedFile{RelPath: rel, Content: content, tpl: rel, data: sd, mode: mode})
+		out = append(out, RenderedFile{RelPath: rel, Content: content, tpl: rel, data: sd, opts: opts})
 	}
 	return out, nil
 }
@@ -199,7 +240,7 @@ func displayResourceID(id string) string {
 	return d
 }
 
-func execute(rel string, data any, mode Mode) (string, error) {
+func execute(rel string, data any, opts Options) (string, error) {
 	raw, err := mapping.TemplatesFS.ReadFile("templates/" + rel)
 	if err != nil {
 		return "", err
@@ -216,9 +257,14 @@ func execute(rel string, data any, mode Mode) (string, error) {
 	if sd, ok := data.(sharedData); ok && len(sd.Resources) > 0 {
 		content = injectHeaderLine(content, "# Generated for: "+strings.Join(sd.Resources, ", "))
 	}
-	if mode == ModeDeny && strings.HasPrefix(rel, "kyverno/") {
-		content = strings.ReplaceAll(content, auditActionsLine, denyActionsLine)
-		content = strings.ReplaceAll(content, auditCommentLine, denyCommentLine)
+	if strings.HasPrefix(rel, "kyverno/") {
+		if opts.Mode == ModeDeny {
+			content = strings.ReplaceAll(content, auditActionsLine, denyActionsLine)
+			content = strings.ReplaceAll(content, auditCommentLine, denyCommentLine)
+		}
+		if opts.SkipNamespaces != nil {
+			content = strings.ReplaceAll(content, defaultSkipE, skipListPrefix+quoteList(opts.SkipNamespaces)+"]")
+		}
 	}
 	return content, nil
 }
@@ -326,7 +372,7 @@ func (s *Set) Files() ([]RenderedFile, error) {
 				sort.Strings(sd.Resources)
 				f.data = sd
 			}
-			content, err := execute(f.tpl, f.data, f.mode)
+			content, err := execute(f.tpl, f.data, f.opts)
 			if err != nil {
 				return nil, err
 			}
@@ -340,11 +386,11 @@ func (s *Set) Files() ([]RenderedFile, error) {
 	}
 	if hasTerraform {
 		if _, exists := s.files[versionsTemplate]; !exists {
-			content, err := execute(versionsTemplate, struct{}{}, ModeAudit)
+			content, err := execute(versionsTemplate, struct{}{}, Options{Mode: ModeAudit})
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, RenderedFile{RelPath: versionsTemplate, Content: content, tpl: versionsTemplate, data: struct{}{}, mode: ModeAudit})
+			out = append(out, RenderedFile{RelPath: versionsTemplate, Content: content, tpl: versionsTemplate, data: struct{}{}, opts: Options{Mode: ModeAudit}})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].RelPath < out[j].RelPath })

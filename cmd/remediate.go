@@ -28,6 +28,7 @@ type options struct {
 	outDir      string
 	format      string
 	kyvernoMode string
+	skipNS      string
 	evidence    bool
 	force       bool
 }
@@ -50,7 +51,18 @@ func newRemediateCmd() *cobra.Command {
 	c.Flags().BoolVar(&o.evidence, "export-evidence", false, "also write evidence.md for auditors")
 	c.Flags().BoolVar(&o.force, "force", false, "allow a non-empty output directory: remove the files listed in its manifest.json, then write")
 	c.Flags().StringVar(&o.kyvernoMode, "kyverno-mode", "audit", "validationActions of the generated Kyverno policies: audit (default) or deny")
+	c.Flags().StringVar(&o.skipNS, "skip-namespaces", strings.Join(render.DefaultSkipNamespaces, ","), "comma separated namespaces that the generated Kyverno policies skip (an empty value skips none)")
 	return c
+}
+
+func skipNamespaces(list string) []string {
+	out := []string{}
+	for _, n := range strings.Split(list, ",") {
+		if n = strings.TrimSpace(n); n != "" {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 func loadFindings(o options) ([]finding.Finding, []out.Input, []prowler.UnsupportedProvider, error) {
@@ -149,6 +161,10 @@ func run(w, errw io.Writer, o options) error {
 	}
 	if o.kyvernoMode != "audit" && o.kyvernoMode != "deny" {
 		return fmt.Errorf("unknown --kyverno-mode %q: use audit or deny", o.kyvernoMode)
+	}
+	skip := skipNamespaces(o.skipNS)
+	if err := render.ValidateNamespaces(skip); err != nil {
+		return fmt.Errorf("--skip-namespaces: %w", err)
 	}
 	if o.kyvernoMode == "deny" {
 		if _, err := fmt.Fprintln(errw, "policies are generated in Deny mode: new pods that break them are refused"); err != nil {
@@ -256,7 +272,7 @@ func run(w, errw io.Writer, o options) error {
 				continue
 			}
 		}
-		rf, err := render.RenderMode(e, f, mode)
+		rf, err := render.RenderWith(e, f, render.Options{Mode: mode, SkipNamespaces: skip})
 		if errors.Is(err, render.ErrInvalidResourceID) {
 			row.Status = out.StatusSkipped
 			row.Note = err.Error()
